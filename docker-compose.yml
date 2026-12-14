@@ -1,7 +1,16 @@
 services:
   server:
     build: .
-    command: ["python", "docker/server.py"]
+    command:
+      - flower-superlink
+      - --insecure
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --isolation
+      - subprocess
+      - --disable-runtime-dependency-installation
     environment:
       PYTHONUNBUFFERED: "1"
       DATA_DIR: /data
@@ -19,7 +28,7 @@ services:
         - CMD
         - python
         - -c
-        - "import socket; s=socket.create_connection(('127.0.0.1', 8080), timeout=2); s.close()"
+        - "import socket; s=socket.create_connection(('127.0.0.1', 8000), timeout=2); s.close()"
       interval: 5s
       timeout: 3s
       retries: 12
@@ -30,10 +39,17 @@ services:
   ua_detrac:
     &client
     build: .
-    command: ["python", "docker/client.py"]
+    command:
+      - flower-supernode
+      - --insecure
+      - --superlink
+      - server:8000
+      - --isolation
+      - subprocess
+      - --node-config
+      - client-id="ua_detrac" data-config="/data/clients/ua_detrac.yaml"
     environment:
       CLIENT_ID: ua_detrac
-      SERVER_ADDRESS: server:8080
       GPU_LOCK_FILE: /locks/gpu.lock
       DATA_DIR: /data
       DEVICE: "0"
@@ -50,7 +66,8 @@ services:
         source: ${RUNS_DIR:-./runs}
         target: /runs
       - locks:/locks
-    mem_limit: 3g
+    mem_limit: 4g
+    shm_size: 2gb
     cap_add:
       - NET_ADMIN
     deploy:
@@ -65,9 +82,17 @@ services:
 
   mio_tcd:
     <<: *client
+    command:
+      - flower-supernode
+      - --insecure
+      - --superlink
+      - server:8000
+      - --isolation
+      - subprocess
+      - --node-config
+      - client-id="mio_tcd" data-config="/data/clients/mio_tcd.yaml"
     environment:
       CLIENT_ID: mio_tcd
-      SERVER_ADDRESS: server:8080
       GPU_LOCK_FILE: /locks/gpu.lock
       DATA_DIR: /data
       DEVICE: "0"
@@ -75,9 +100,17 @@ services:
 
   coco2017:
     <<: *client
+    command:
+      - flower-supernode
+      - --insecure
+      - --superlink
+      - server:8000
+      - --isolation
+      - subprocess
+      - --node-config
+      - client-id="coco2017" data-config="/data/clients/coco2017.yaml"
     environment:
       CLIENT_ID: coco2017
-      SERVER_ADDRESS: server:8080
       GPU_LOCK_FILE: /locks/gpu.lock
       DATA_DIR: /data
       DEVICE: "0"
@@ -85,9 +118,17 @@ services:
 
   visdrone2019:
     <<: *client
+    command:
+      - flower-supernode
+      - --insecure
+      - --superlink
+      - server:8000
+      - --isolation
+      - subprocess
+      - --node-config
+      - client-id="visdrone2019" data-config="/data/clients/visdrone2019.yaml"
     environment:
       CLIENT_ID: visdrone2019
-      SERVER_ADDRESS: server:8080
       GPU_LOCK_FILE: /locks/gpu.lock
       DATA_DIR: /data
       DEVICE: "0"
