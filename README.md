@@ -138,6 +138,15 @@ python src/infer_test_photo.py --weights runs/yolo11m_4source_800/weights/best.p
 python src/data/build_unified_dataset.py --detrac-images-zip DETRAC-Images.zip --miotcd-tar MIO-TCD-Localization.tar --visdrone-max-train 2200
 ```
 
+### Docker / WSL2 bellek ayarı
+
+WSL2 için Windows kullanıcı profilinizdeki `%UserProfile%\.wslconfig` dosyasına aşağıdaki ayarı ekleyerek WSL belleğini 12 GB ile sınırlayın. Değişiklikten sonra PowerShell'de `wsl --shutdown` çalıştırıp WSL2'yi yeniden başlatın:
+
+```ini
+[wsl2]
+memory=12GB
+```
+
 ---
 
 ## 🌐 Two-Semester Project Roadmap

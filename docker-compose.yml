@@ -1,0 +1,102 @@
+services:
+  server:
+    build: .
+    command: ["python", "docker/server.py"]
+    environment:
+      PYTHONUNBUFFERED: "1"
+      DATA_DIR: /data
+    volumes:
+      - type: bind
+        source: ${DATA_DIR:-./data}
+        target: /data
+        read_only: true
+      - type: bind
+        source: ${RUNS_DIR:-./runs}
+        target: /runs
+    mem_limit: 1g
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import socket; s=socket.create_connection(('127.0.0.1', 8080), timeout=2); s.close()"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    networks:
+      - fl-network
+
+  ua_detrac:
+    &client
+    build: .
+    command: ["python", "docker/client.py"]
+    environment:
+      CLIENT_ID: ua_detrac
+      SERVER_ADDRESS: server:8080
+      GPU_LOCK_FILE: /locks/gpu.lock
+      DATA_DIR: /data
+      DEVICE: "0"
+      PYTHONUNBUFFERED: "1"
+    depends_on:
+      server:
+        condition: service_healthy
+    volumes:
+      - type: bind
+        source: ${DATA_DIR:-./data}
+        target: /data
+        read_only: true
+      - type: bind
+        source: ${RUNS_DIR:-./runs}
+        target: /runs
+      - locks:/locks
+    mem_limit: 3g
+    cap_add:
+      - NET_ADMIN
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0"]
+              capabilities: [gpu]
+    networks:
+      - fl-network
+
+  mio_tcd:
+    <<: *client
+    environment:
+      CLIENT_ID: mio_tcd
+      SERVER_ADDRESS: server:8080
+      GPU_LOCK_FILE: /locks/gpu.lock
+      DATA_DIR: /data
+      DEVICE: "0"
+      PYTHONUNBUFFERED: "1"
+
+  coco2017:
+    <<: *client
+    environment:
+      CLIENT_ID: coco2017
+      SERVER_ADDRESS: server:8080
+      GPU_LOCK_FILE: /locks/gpu.lock
+      DATA_DIR: /data
+      DEVICE: "0"
+      PYTHONUNBUFFERED: "1"
+
+  visdrone2019:
+    <<: *client
+    environment:
+      CLIENT_ID: visdrone2019
+      SERVER_ADDRESS: server:8080
+      GPU_LOCK_FILE: /locks/gpu.lock
+      DATA_DIR: /data
+      DEVICE: "0"
+      PYTHONUNBUFFERED: "1"
+
+volumes:
+  locks:
+
+networks:
+  fl-network:
+    driver: bridge
+
