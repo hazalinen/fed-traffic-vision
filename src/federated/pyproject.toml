@@ -6,8 +6,9 @@ build-backend = "hatchling.build"
 name = "fedtraffic"
 version = "0.1.0"
 description = "Fed-Traffic-Vision: federated YOLO11n vehicle detection with Flower"
+license = { file = "LICENSE" }
 dependencies = [
-    "flwr==1.46.0",
+    "flwr>=1.46.0,<1.47.0",
     "ultralytics==8.4.239",
 ]
 
