@@ -1,0 +1,9 @@
+Fed-Traffic-Vision federated learning app
+Copyright (c) 2026 Fed-Traffic-Vision team
+
+This app is part of a university graduation project.
+All rights reserved unless a different license is added to the repository.
+
+Third-party software used by this app keeps its own license:
+- Flower (flwr): Apache License 2.0
+- Ultralytics YOLO: GNU Affero General Public License v3.0 (AGPL-3.0)
