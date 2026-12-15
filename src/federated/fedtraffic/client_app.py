@@ -34,7 +34,9 @@ def train(msg: Message, context: Context) -> Message:
     rc = context.run_config
     client_id = str(context.node_config["client-id"])
     data_yaml = str(context.node_config["data-config"])
-    server_round = int(msg.content["config"]["server-round"])
+    cfg = msg.content["config"]
+    # round-offset > 0 when the server resumed an interrupted run
+    server_round = int(cfg["server-round"]) + int(cfg.get("round-offset", 0))
 
     # Number of local training images = weight of this client in FedAvg.
     with open(data_yaml, encoding="utf-8") as f:

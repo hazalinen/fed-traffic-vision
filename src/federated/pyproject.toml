@@ -43,5 +43,6 @@ base-weights = "yolo11n.pt"  # COCO-pretrained starting point
 data-root = "/data"          # dataset root: /data in Docker, /content/unified_traffic_dataset_4source in Colab
 out-dir = "/runs/fl"         # where metrics, logs and the final model are written
 run-name = "fedavg"          # sub-folder of out-dir for this experiment
+resume = false               # true: continue <out-dir>/<run-name> from latest.pt
 round-timeout = 14400        # seconds the server waits for client replies (4 h)
 seed = 42
