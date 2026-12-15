@@ -1,4 +1,14 @@
-"""ServerApp: FedAvg over the 4 traffic-camera clients + central evaluation.
+"""ServerApp: federated training over the traffic-camera clients + central evaluation.
+
+run-config `strategy` selects the aggregation rule:
+  fedavg              weighted by number of training images (default)
+  fedavg-unweighted   every client counts the same
+  krum / multikrum    Byzantine-robust selection (Blanchard et al. 2017); multikrum
+                      averages the n - num-malicious most central updates
+  median              coordinate-wise median (Yin et al. 2018)
+  trimmed-mean        coordinate-wise trimmed mean (trim-beta from each side)
+For krum/multikrum, <run>/selection.csv records how many attackers were selected
+each round (clients report attacker=1 in their metrics; the strategy does not use it).
 
 After every round the global model is validated on the same fixed 1,535-image
 validation set used by the centralized baselines, so FL and centralized results
@@ -15,9 +25,12 @@ import os
 import time
 from pathlib import Path
 
-from flwr.app import ArrayRecord, ConfigRecord, Context, MetricRecord
+from collections.abc import Iterable
+
+from flwr.app import ArrayRecord, ConfigRecord, Context, Message, MetricRecord
 from flwr.serverapp import Grid, ServerApp
-from flwr.serverapp.strategy import FedAvg
+from flwr.serverapp.strategy import FedAvg, FedMedian, FedTrimmedAvg, MultiKrum
+from flwr.serverapp.strategy.multikrum import select_multikrum
 
 from fedtraffic.task import (
     arrays_nbytes,
@@ -31,6 +44,69 @@ from fedtraffic.task import (
 )
 
 app = ServerApp()
+
+
+class LoggedMultiKrum(MultiKrum):
+    """MultiKrum that also writes which updates it kept (attackers selected or not)."""
+
+    def __init__(self, *args, log_path: Path, offset: int = 0, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.log_path, self.offset = log_path, offset
+
+    def aggregate_train(self, server_round: int, replies: Iterable[Message]):
+        replies = list(replies)
+        valid, _ = self._check_and_log_replies(replies, is_train=True)
+        if valid:
+            contents = [m.content for m in valid]
+            kept = {id(c) for c in select_multikrum(contents, self.num_malicious_nodes, self.num_nodes_to_select)}
+            flags = []
+            for c in contents:
+                mr = next(iter(c.metric_records.values()))
+                flags.append(float(mr["attacker"]) if "attacker" in mr else 0.0)
+            row = {
+                "round": server_round + self.offset,
+                "replies": len(contents),
+                "selected": len(kept),
+                "attackers_in_replies": int(sum(flags)),
+                "attackers_selected": int(sum(f for c, f in zip(contents, flags) if id(c) in kept)),
+            }
+            new = not self.log_path.exists()
+            with open(self.log_path, "a", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, fieldnames=list(row))
+                if new:
+                    w.writeheader()
+                w.writerow(row)
+            print(f"[server] krum round {row['round']}: kept {row['selected']}/{row['replies']}, "
+                  f"attackers kept {row['attackers_selected']}/{row['attackers_in_replies']}", flush=True)
+        return super().aggregate_train(server_round, replies)
+
+
+def make_strategy(rc, min_nodes: int, run_dir: Path, offset: int) -> FedAvg:
+    name = str(rc.get("strategy", "fedavg"))
+    common = dict(
+        fraction_train=1.0,
+        fraction_evaluate=0.0,      # evaluation is done centrally, not on clients
+        min_train_nodes=min_nodes,
+        min_available_nodes=min_nodes,
+    )
+    f = int(rc.get("num-malicious", 1))
+    if name == "fedavg":
+        return FedAvg(**common)
+    if name == "fedavg-unweighted":
+        return FedAvg(**common, weighted_by_key="unit-weight")
+    if name in ("krum", "multikrum"):
+        if min_nodes < 2 * f + 3:
+            raise ValueError(f"{name} needs at least 2*num-malicious+3 = {2 * f + 3} clients, min-nodes={min_nodes}")
+        select = 1 if name == "krum" else min_nodes - f
+        if offset == 0 and (run_dir / "selection.csv").exists():
+            (run_dir / "selection.csv").unlink()
+        return LoggedMultiKrum(**common, num_malicious_nodes=f, num_nodes_to_select=select,
+                               log_path=run_dir / "selection.csv", offset=offset)
+    if name == "median":
+        return FedMedian(**common)
+    if name == "trimmed-mean":
+        return FedTrimmedAvg(**common, beta=float(rc.get("trim-beta", 0.2)))
+    raise ValueError(f"unknown strategy '{name}'")
 
 CSV_FIELDS = [
     "round", "map50", "map50_95", "precision", "recall",
@@ -83,7 +159,8 @@ def main(grid: Grid, context: Context) -> None:
         return
     model_mb = arrays_nbytes(initial) / 1e6
     print(f"[server] model size {model_mb:.2f} MB, rounds {offset + 1}..{num_rounds}, "
-          f"{min_nodes} clients", flush=True)
+          f"{min_nodes} clients, strategy={rc.get('strategy', 'fedavg')}, "
+          f"attack={rc.get('attack', 'none')} on [{rc.get('attack-clients', '')}]", flush=True)
 
     def central_evaluate(server_round: int, arrays: ArrayRecord) -> MetricRecord | None:
         if server_round == 0 and offset > 0:
@@ -117,12 +194,7 @@ def main(grid: Grid, context: Context) -> None:
         clock["last"] = time.time()  # evaluation time is not counted as round time
         return MetricRecord(m)
 
-    strategy = FedAvg(
-        fraction_train=1.0,
-        fraction_evaluate=0.0,      # evaluation is done centrally, not on clients
-        min_train_nodes=min_nodes,
-        min_available_nodes=min_nodes,
-    )
+    strategy = make_strategy(rc, min_nodes, run_dir, offset)
     result = strategy.start(
         grid=grid,
         initial_arrays=initial,

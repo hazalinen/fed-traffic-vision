@@ -46,3 +46,11 @@ run-name = "fedavg"          # sub-folder of out-dir for this experiment
 resume = false               # true: continue <out-dir>/<run-name> from latest.pt
 round-timeout = 14400        # seconds the server waits for client replies (4 h)
 seed = 42
+# Aggregation: fedavg | fedavg-unweighted | krum | multikrum | median | trimmed-mean
+strategy = "fedavg"
+num-malicious = 1            # f for krum/multikrum (needs min-nodes >= 2f + 3)
+trim-beta = 0.2              # trimmed-mean: share cut from each side
+# Robustness experiments: none | sign-flip | noise | label-flip | label-noise
+attack = "none"
+attack-clients = ""          # comma-separated client-ids that misbehave, e.g. "mio_tcd_b"
+attack-scale = 4.0           # sign-flip: update multiplier; noise: noise std in units of the layer std

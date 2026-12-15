@@ -112,6 +112,32 @@ def round_lr(server_round: int, num_rounds: int, lr0: float, lrf: float) -> floa
     return lr0 * (1.0 - frac * (1.0 - lrf))
 
 
+def poison_update(global_sd: dict[str, torch.Tensor], trained_sd: dict[str, torch.Tensor],
+                  mode: str, scale: float, seed: int) -> dict[str, torch.Tensor]:
+    """Turn an honest update into a malicious or faulty one (robustness experiments).
+
+    sign-flip : send  global - scale * (trained - global)  -> pushes the model the wrong way
+    noise     : send  trained + N(0, (scale * std(layer))^2) -> broken / faulty device
+    Only learnable weights are changed; BatchNorm statistics and integer counters are
+    sent unchanged so the aggregated model can still be evaluated (no NaN variances).
+    """
+    if mode not in ("sign-flip", "noise"):
+        raise ValueError(f"unknown model attack '{mode}'")
+    gen = torch.Generator().manual_seed(seed)
+    out = {}
+    for k, w in trained_sd.items():
+        if not w.is_floating_point() or "running_" in k:
+            out[k] = w
+            continue
+        g = global_sd[k].to(w.dtype)
+        if mode == "sign-flip":
+            out[k] = g - scale * (w - g)
+        else:
+            std = float(w.std()) if w.numel() > 1 else float(w.abs().mean())
+            out[k] = w + torch.randn(w.shape, generator=gen, dtype=w.dtype) * (scale * std)
+    return out
+
+
 def count_images(list_file: str | Path) -> int:
     with open(list_file, encoding="utf-8") as f:
         return sum(1 for line in f if line.strip())

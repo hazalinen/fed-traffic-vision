@@ -1,0 +1,11 @@
+# 2-round smoke test of the 5-client security setup: Multi-Krum against a sign-flip attacker.
+# Expected: every round "[server] krum round N: kept 4/5, attackers kept 0/1".
+#   flwr run src/federated fedtraffic --stream --run-config experiments/security/smoke.toml
+num-server-rounds = 2
+min-nodes = 5
+run-name = "sec_smoke"
+strategy = "multikrum"
+num-malicious = 1
+attack = "sign-flip"
+attack-clients = "mio_tcd_b"
+attack-scale = 10.0
