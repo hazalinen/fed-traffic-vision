@@ -1,0 +1,11 @@
+# Security experiment: median_signflip
+# Run inside the server container:
+#   flwr run src/federated fedtraffic --stream --run-config experiments/security/median_signflip.toml
+num-server-rounds = 15
+min-nodes = 5
+run-name = "sec_median_signflip"
+strategy = "median"
+num-malicious = 1
+attack = "sign-flip"
+attack-clients = "mio_tcd_b"
+attack-scale = 10.0
