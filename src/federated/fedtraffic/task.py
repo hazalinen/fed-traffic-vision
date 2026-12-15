@@ -1,0 +1,190 @@
+"""Shared helpers for the Fed-Traffic-Vision Flower app.
+
+Both the ServerApp and the ClientApp build the YOLO11n model with exactly the same
+function (`build_model`). This matters: when a COCO model is adapted to our 4 classes,
+Ultralytics rebuilds part of the detection head, so a model created in any other way
+would not accept the aggregated weights.
+
+Verified against flwr 1.46.0 and ultralytics 8.4.239.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import copy
+import fcntl
+import os
+import tempfile
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+from flwr.app import ArrayRecord
+
+CLASS_NAMES = {0: "car", 1: "motorcycle", 2: "bus", 3: "truck"}
+NUM_CLASSES = len(CLASS_NAMES)
+
+_CACHE_DIR = Path(os.environ.get("FEDTRAFFIC_CACHE", Path.home() / ".cache" / "fedtraffic"))
+
+
+# --------------------------------------------------------------------------- model
+def build_model(base_weights: str = "yolo11n.pt") -> torch.nn.Module:
+    """Return a YOLO11n DetectionModel with 4 classes, initialised from COCO weights."""
+    from ultralytics import YOLO
+    from ultralytics.nn.tasks import DetectionModel
+
+    _CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    weights_path = Path(base_weights)
+    if not weights_path.is_absolute():
+        weights_path = _CACHE_DIR / weights_path.name  # downloaded once, then reused
+    source = YOLO(str(weights_path)).model
+
+    cfg = Path(base_weights).with_suffix(".yaml").name  # yolo11n.pt -> yolo11n.yaml
+    model = DetectionModel(cfg, nc=NUM_CLASSES, verbose=False)
+    model.load(source, verbose=False)  # transfers every shape-compatible tensor
+    model.names = dict(CLASS_NAMES)
+    return model.float()
+
+
+def model_to_arrays(model: torch.nn.Module) -> ArrayRecord:
+    """Model weights -> Flower ArrayRecord (FP32 floats, integer buffers unchanged)."""
+    state = {k: (v.detach().float() if v.is_floating_point() else v.detach()).cpu()
+             for k, v in model.state_dict().items()}
+    return ArrayRecord(state)
+
+
+def arrays_to_model(arrays: ArrayRecord, base_weights: str) -> torch.nn.Module:
+    """Flower ArrayRecord -> model with identical architecture."""
+    model = build_model(base_weights)
+    model.load_state_dict(arrays.to_torch_state_dict(), strict=True)  # copy_ casts dtypes back
+    return model
+
+
+def arrays_nbytes(arrays: ArrayRecord) -> int:
+    """Size of one model transfer in bytes (used for the communication-cost log)."""
+    return int(sum(np.asarray(a.numpy()).nbytes for a in arrays.values()))
+
+
+def save_checkpoint(model: torch.nn.Module, path: Path) -> Path:
+    """Write the model in the checkpoint format Ultralytics' YOLO(...) can load."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    torch.save({"model": copy.deepcopy(model).float(), "train_args": {}, "date": time.ctime()}, path)
+    return path
+
+
+# --------------------------------------------------------------------------- GPU lock
+@contextlib.contextmanager
+def gpu_lock(lock_file: str | None):
+    """Let only one process use the GPU at a time (4 GB laptop GPU).
+
+    Every client and the server's evaluation use the same lock file
+    (GPU_LOCK_FILE, a shared Docker named volume / a /tmp file in Colab).
+    """
+    if not lock_file:
+        yield
+        return
+    Path(lock_file).parent.mkdir(parents=True, exist_ok=True)
+    with open(lock_file, "a+") as handle:
+        t0 = time.time()
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        print(f"[gpu-lock] acquired after {time.time() - t0:.1f}s", flush=True)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+            print("[gpu-lock] released", flush=True)
+
+
+def default_device() -> str:
+    return os.environ.get("DEVICE", "0" if torch.cuda.is_available() else "cpu")
+
+
+# --------------------------------------------------------------------------- training
+def round_lr(server_round: int, num_rounds: int, lr0: float, lrf: float) -> float:
+    """Linear decay across rounds; constant inside a round."""
+    if num_rounds <= 1:
+        return lr0
+    frac = (server_round - 1) / (num_rounds - 1)
+    return lr0 * (1.0 - frac * (1.0 - lrf))
+
+
+def count_images(list_file: str | Path) -> int:
+    with open(list_file, encoding="utf-8") as f:
+        return sum(1 for line in f if line.strip())
+
+
+def train_local(
+    model: torch.nn.Module,
+    data_yaml: str,
+    *,
+    epochs: int,
+    imgsz: int,
+    batch: int,
+    workers: int,
+    lr: float,
+    device: str,
+    project: str,
+    name: str,
+    seed: int,
+) -> torch.nn.Module:
+    """Train `model` on one client's data with Ultralytics and return the trained FP32 model."""
+    from ultralytics import YOLO
+
+    with tempfile.TemporaryDirectory() as tmp:
+        ckpt = save_checkpoint(model, Path(tmp) / "global.pt")
+        yolo = YOLO(str(ckpt))
+        yolo.train(
+            data=data_yaml,
+            epochs=epochs,
+            imgsz=imgsz,
+            batch=batch,
+            workers=workers,
+            device=device,
+            optimizer="SGD",      # fixed optimizer: 'auto' could pick different ones per client
+            lr0=lr,
+            lrf=1.0,              # constant LR inside the round; decay happens across rounds
+            momentum=0.937,
+            weight_decay=5e-4,
+            warmup_epochs=0.0,
+            close_mosaic=0,       # keep mosaic on (with epochs=1 the default would switch it off)
+            val=False,
+            plots=False,
+            project=project,
+            name=name,
+            exist_ok=True,
+            seed=seed,
+            deterministic=False,
+            verbose=False,
+        )
+        trainer = yolo.trainer
+        trained = trainer.ema.ema if getattr(trainer, "ema", None) else trainer.model  # FP32 in memory
+        trained = copy.deepcopy(trained).float().cpu()
+
+    # Free GPU memory before the next client takes the lock.
+    del yolo
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    return trained
+
+
+def evaluate(model: torch.nn.Module, data_yaml: str, *, imgsz: int, batch: int,
+             workers: int, device: str, project: str) -> dict[str, float]:
+    """Validate `model` on the fixed global validation set (1,535 images)."""
+    from ultralytics import YOLO
+
+    with tempfile.TemporaryDirectory() as tmp:
+        ckpt = save_checkpoint(model, Path(tmp) / "eval.pt")
+        metrics = YOLO(str(ckpt)).val(
+            data=data_yaml, imgsz=imgsz, batch=batch, workers=workers, device=device,
+            plots=False, verbose=False, project=project, name="val", exist_ok=True,
+        )
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    box = metrics.box
+    return {
+        "map50": float(box.map50),
+        "map50_95": float(box.map),
+        "precision": float(box.mp),
+        "recall": float(box.mr),
+    }

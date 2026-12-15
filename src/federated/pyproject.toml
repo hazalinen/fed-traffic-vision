@@ -1,0 +1,42 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fedtraffic"
+version = "0.1.0"
+description = "Fed-Traffic-Vision: federated YOLO11n vehicle detection with Flower"
+dependencies = [
+    "flwr==1.46.0",
+    "ultralytics==8.4.239",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["."]
+
+[tool.flwr.app]
+publisher = "fedtraffic"
+fab-format-version = 1
+flwr-version-target = "1.46.0"
+
+[tool.flwr.app.components]
+serverapp = "fedtraffic.server_app:app"
+clientapp = "fedtraffic.client_app:app"
+
+# Defaults. Override at run time, e.g.:
+#   flwr run src/federated fedtraffic --stream --run-config 'num-server-rounds=10 data-root="/data"'
+[tool.flwr.app.config]
+num-server-rounds = 3        # federated rounds
+min-nodes = 4                # wait for all 4 camera clients
+local-epochs = 1             # local YOLO epochs per round
+imgsz = 640
+batch = 16
+workers = 2                  # dataloader workers (keeps container RAM under control)
+lr0 = 0.01                   # SGD learning rate in round 1
+lrf = 0.1                    # learning rate in the last round = lr0 * lrf (linear decay over rounds)
+base-weights = "yolo11n.pt"  # COCO-pretrained starting point
+data-root = "/data"          # dataset root: /data in Docker, /content/unified_traffic_dataset_4source in Colab
+out-dir = "/runs/fl"         # where metrics, logs and the final model are written
+run-name = "fedavg"          # sub-folder of out-dir for this experiment
+round-timeout = 14400        # seconds the server waits for client replies (4 h)
+seed = 42
