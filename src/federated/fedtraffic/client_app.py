@@ -56,6 +56,8 @@ def train(msg: Message, context: Context) -> Message:
             batch=int(rc["batch"]),
             workers=int(rc["workers"]),
             lr=lr,
+            optimizer=str(rc["optimizer"]),
+            momentum=float(rc["momentum"]),
             device=default_device(),
             project=str(out_dir),
             name=client_id,

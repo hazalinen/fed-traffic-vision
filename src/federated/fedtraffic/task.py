@@ -42,8 +42,11 @@ def build_model(base_weights: str = "yolo11n.pt") -> torch.nn.Module:
 
     cfg = Path(base_weights).with_suffix(".yaml").name  # yolo11n.pt -> yolo11n.yaml
     model = DetectionModel(cfg, nc=NUM_CLASSES, verbose=False)
-    model.load(source, verbose=False)  # transfers every shape-compatible tensor
+    # Names must be set BEFORE load(): Ultralytics then copies the COCO classifier rows of
+    # car/motorcycle/bus/truck into our 4-class head ("cls_remap"), exactly as in the
+    # centralized run ("Remapped 4/4 cls head rows ... by class name").
     model.names = dict(CLASS_NAMES)
+    model.load(source, verbose=False)  # transfers every shape-compatible tensor
     return model.float()
 
 
@@ -123,6 +126,8 @@ def train_local(
     batch: int,
     workers: int,
     lr: float,
+    optimizer: str,
+    momentum: float,
     device: str,
     project: str,
     name: str,
@@ -141,10 +146,10 @@ def train_local(
             batch=batch,
             workers=workers,
             device=device,
-            optimizer="SGD",      # fixed optimizer: 'auto' could pick different ones per client
+            optimizer=optimizer,  # fixed: 'auto' could pick a different optimizer per client
             lr0=lr,
             lrf=1.0,              # constant LR inside the round; decay happens across rounds
-            momentum=0.937,
+            momentum=momentum,
             weight_decay=5e-4,
             warmup_epochs=0.0,
             close_mosaic=0,       # keep mosaic on (with epochs=1 the default would switch it off)
