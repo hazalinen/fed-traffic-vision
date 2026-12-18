@@ -32,6 +32,20 @@ WEATHER_ORDER = ["sunny", "cloudy", "night", "rainy"]
 SOURCE_ORDER = ["ua_detrac", "mio_tcd", "coco2017"]
 
 
+def _is_rtdetr(model) -> bool:
+    """True for RT-DETR weights, also when they were loaded through ``YOLO(...)``."""
+    inner = getattr(model, "model", None)
+    return model.__class__.__name__ == "RTDETR" or "RTDETR" in type(inner).__name__
+
+
+def _load_model(weights):
+    """Load YOLO or RT-DETR weights with the matching Ultralytics wrapper (RT-DETR needs its own predictor)."""
+    from ultralytics import RTDETR, YOLO
+
+    model = YOLO(str(weights))
+    return RTDETR(str(weights)) if _is_rtdetr(model) else model
+
+
 def load_image_unicode(path: Path) -> np.ndarray:
     data = np.fromfile(str(path), dtype=np.uint8)
     img = cv2.imdecode(data, cv2.IMREAD_COLOR)
@@ -504,11 +518,10 @@ def main() -> None:
     img_paths = [str(args.dataset_dir / "images" / "val" / r["filename"]) for r in val_meta]
     lbl_paths = [args.dataset_dir / "labels" / "val" / (Path(r["filename"]).stem + ".txt") for r in val_meta]
 
+    model = _load_model(args.weights)
     device = 0 if torch.cuda.is_available() else "cpu"
-    use_half = torch.cuda.is_available()
+    use_half = torch.cuda.is_available() and not _is_rtdetr(model)
     print(f"Running batched inference on {len(img_paths)} val images (device={device}, half={use_half}, batch={args.batch})...")
-
-    model = YOLO(str(args.weights))
     t0 = time.time()
     records: list[dict] = []
 
