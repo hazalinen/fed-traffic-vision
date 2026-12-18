@@ -38,6 +38,20 @@ from src.infer_test_photo import (
 )
 
 
+def _is_rtdetr(model) -> bool:
+    """True for RT-DETR weights, also when they were loaded through ``YOLO(...)``."""
+    inner = getattr(model, "model", None)
+    return model.__class__.__name__ == "RTDETR" or "RTDETR" in type(inner).__name__
+
+
+def _load_model(weights):
+    """Load YOLO or RT-DETR weights with the matching Ultralytics wrapper (RT-DETR needs its own predictor)."""
+    from ultralytics import RTDETR, YOLO
+
+    model = YOLO(str(weights))
+    return RTDETR(str(weights)) if _is_rtdetr(model) else model
+
+
 def weighted_boxes_fusion_single_image(
     boxes_list: Sequence[np.ndarray],
     scores_list: Sequence[np.ndarray],
@@ -211,8 +225,14 @@ def run_benchmark(args: argparse.Namespace) -> None:
 
     t0 = time.time()
     for m_idx, w_path in enumerate(args.weights):
-        print(f"[{m_idx + 1}/{len(args.weights)}] Running inference: {w_path} (imgsz={args.imgsz}, TTA={args.augment})")
-        model = YOLO(str(w_path))
+        model = _load_model(w_path)
+        is_rtdetr = _is_rtdetr(model)
+        model_aug = args.augment and not is_rtdetr
+        model_half = use_half and not is_rtdetr
+        print(
+            f"[{m_idx + 1}/{len(args.weights)}] Running inference: {w_path} "
+            f"({'RT-DETR FP32' if is_rtdetr else 'YOLO'}, imgsz={args.imgsz}, TTA={model_aug})"
+        )
         for start in range(0, n_imgs, args.batch):
             batch_imgs = img_paths[start : start + args.batch]
             preds = model.predict(
@@ -221,8 +241,8 @@ def run_benchmark(args: argparse.Namespace) -> None:
                 conf=0.001,
                 iou=0.65,
                 max_det=300,
-                augment=args.augment,
-                half=use_half,
+                augment=model_aug,
+                half=model_half,
                 device=device,
                 verbose=False,
             )
@@ -345,15 +365,16 @@ def run_visual_inference(args: argparse.Namespace) -> None:
     labels_list: list[np.ndarray] = []
 
     for w_path in args.weights:
-        model = YOLO(str(w_path))
+        model = _load_model(w_path)
+        is_rtdetr = _is_rtdetr(model)
         res = model.predict(
             source=orig_bgr,
             imgsz=args.imgsz,
             conf=0.001,
             iou=0.65,
             max_det=300,
-            augment=args.augment,
-            half=use_half,
+            augment=args.augment and not is_rtdetr,
+            half=use_half and not is_rtdetr,
             device=device,
             verbose=False,
         )[0]
