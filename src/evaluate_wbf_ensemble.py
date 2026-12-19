@@ -11,6 +11,7 @@ import csv
 import json
 import sys
 import time
+import warnings
 from collections import Counter
 from pathlib import Path
 from typing import Sequence
@@ -50,6 +51,85 @@ def _load_model(weights):
 
     model = YOLO(str(weights))
     return RTDETR(str(weights)) if _is_rtdetr(model) else model
+
+
+def nms_per_class(boxes: np.ndarray, scores: np.ndarray, labels: np.ndarray, iou_thr: float):
+    """Class-wise greedy NMS in numpy (used to clean RT-DETR's duplicate queries before fusion)."""
+    if len(boxes) == 0 or iou_thr <= 0.0:
+        return boxes, scores, labels
+    keep_all: list[int] = []
+    for cls_id in np.unique(labels):
+        idx = np.where(labels == cls_id)[0]
+        idx = idx[np.argsort(-scores[idx], kind="stable")]
+        while len(idx):
+            i = idx[0]
+            keep_all.append(int(i))
+            if len(idx) == 1:
+                break
+            ious = compute_iou_matrix(boxes[i : i + 1], boxes[idx[1:]])[0]
+            idx = idx[1:][ious < iou_thr]
+    keep = np.array(sorted(keep_all, key=lambda k: -scores[k]), dtype=np.int64)
+    return boxes[keep], scores[keep], labels[keep]
+
+
+def fuse_image(
+    boxes_list, scores_list, labels_list, img_w: int, img_h: int, args, model_weights
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Fuse one image's per-model predictions with the method chosen by ``--fusion``."""
+    if args.pre_nms_iou > 0.0:
+        cleaned = [nms_per_class(b, s, l, args.pre_nms_iou) for b, s, l in zip(boxes_list, scores_list, labels_list)]
+        boxes_list = [c[0] for c in cleaned]
+        scores_list = [c[1] for c in cleaned]
+        labels_list = [c[2] for c in cleaned]
+
+    if args.fusion == "none":
+        # Calibration mode: plain concatenation (meant for a single model; checks this metric vs Ultralytics val).
+        boxes = np.concatenate([np.asarray(b, dtype=np.float32).reshape(-1, 4) for b in boxes_list])
+        scores = np.concatenate([np.asarray(s, dtype=np.float32) for s in scores_list])
+        labels = np.concatenate([np.asarray(l, dtype=np.int32) for l in labels_list])
+        order = np.argsort(-scores, kind="stable")
+        return boxes[order], scores[order], labels[order]
+
+    if args.fusion == "custom":
+        return weighted_boxes_fusion_single_image(
+            boxes_list=boxes_list,
+            scores_list=scores_list,
+            labels_list=labels_list,
+            weights=model_weights,
+            iou_thr=args.iou_thr,
+            skip_box_thr=args.skip_box_thr,
+        )
+
+    # Standard WBF (ZFTurbo ensemble-boxes), normalised 0-1 coordinates.
+    from ensemble_boxes import weighted_boxes_fusion
+
+    scale = np.array([img_w, img_h, img_w, img_h], dtype=np.float32)
+    norm_boxes = [np.clip(np.asarray(b, dtype=np.float32).reshape(-1, 4) / scale, 0.0, 1.0) for b in boxes_list]
+    if sum(len(b) for b in norm_boxes) == 0:
+        return np.zeros((0, 4), np.float32), np.zeros((0,), np.float32), np.zeros((0,), np.int32)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # "Zero area box skipped" for boxes clipped at the image edge
+        fb, fs, fl = weighted_boxes_fusion(
+            [b.tolist() for b in norm_boxes],
+            [np.asarray(s, dtype=np.float32).tolist() for s in scores_list],
+            [np.asarray(l, dtype=np.int32).tolist() for l in labels_list],
+            weights=list(model_weights),
+            iou_thr=args.iou_thr,
+            skip_box_thr=args.skip_box_thr,
+            conf_type=args.conf_type,
+        )
+    fb = (np.asarray(fb, dtype=np.float32).reshape(-1, 4) * scale).astype(np.float32)
+    fs = np.asarray(fs, dtype=np.float32)
+    fl = np.asarray(fl).astype(np.int32)
+    order = np.argsort(-fs, kind="stable")
+    return fb[order], fs[order], fl[order]
+
+
+def _cache_file(cache_dir: Path, w_path, imgsz: int, aug: bool) -> Path:
+    """Per-model prediction cache file (one inference pass, many fusion settings)."""
+    w = Path(w_path)
+    tag = f"{w.parent.name}_{w.stem}_{imgsz}_{'tta' if aug else 'std'}"
+    return cache_dir / f"preds_{tag}.npz"
 
 
 def weighted_boxes_fusion_single_image(
@@ -225,10 +305,31 @@ def run_benchmark(args: argparse.Namespace) -> None:
 
     t0 = time.time()
     for m_idx, w_path in enumerate(args.weights):
+        cache_hit = None
+        if args.cache_dir is not None:
+            cf_aug = _cache_file(args.cache_dir, w_path, args.imgsz, args.augment)
+            cf_std = _cache_file(args.cache_dir, w_path, args.imgsz, False)
+            if cf_aug.exists():
+                cache_hit = cf_aug
+            elif cf_std.exists() and bool(np.load(cf_std, allow_pickle=True)["is_rtdetr"]):
+                cache_hit = cf_std  # RT-DETR never uses TTA, so its plain predictions are the right ones
+        if cache_hit is not None:
+            data = np.load(cache_hit, allow_pickle=True)
+            if list(data["files"]) == img_paths:
+                print(f"[{m_idx + 1}/{len(args.weights)}] Cached predictions: {cache_hit}")
+                per_model_boxes[m_idx] = list(data["boxes"])
+                per_model_scores[m_idx] = list(data["scores"])
+                per_model_labels[m_idx] = list(data["labels"])
+                if m_idx == 0:
+                    orig_shapes = [tuple(int(v) for v in hw) for hw in data["shapes"]]
+                continue
+            print(f"[{m_idx + 1}/{len(args.weights)}] Cache {cache_hit} is for other images; re-running inference.")
+
         model = _load_model(w_path)
         is_rtdetr = _is_rtdetr(model)
         model_aug = args.augment and not is_rtdetr
         model_half = use_half and not is_rtdetr
+        model_shapes: list[tuple[int, int]] = []
         print(
             f"[{m_idx + 1}/{len(args.weights)}] Running inference: {w_path} "
             f"({'RT-DETR FP32' if is_rtdetr else 'YOLO'}, imgsz={args.imgsz}, TTA={model_aug})"
@@ -247,8 +348,7 @@ def run_benchmark(args: argparse.Namespace) -> None:
                 verbose=False,
             )
             for res in preds:
-                if m_idx == 0:
-                    orig_shapes.append((int(res.orig_shape[0]), int(res.orig_shape[1])))
+                model_shapes.append((int(res.orig_shape[0]), int(res.orig_shape[1])))
                 if res.boxes is not None and len(res.boxes) > 0:
                     per_model_boxes[m_idx].append(res.boxes.xyxy.cpu().numpy().astype(np.float32))
                     per_model_scores[m_idx].append(res.boxes.conf.cpu().numpy().astype(np.float32))
@@ -257,20 +357,49 @@ def run_benchmark(args: argparse.Namespace) -> None:
                     per_model_boxes[m_idx].append(np.zeros((0, 4), dtype=np.float32))
                     per_model_scores[m_idx].append(np.zeros((0,), dtype=np.float32))
                     per_model_labels[m_idx].append(np.zeros((0,), dtype=np.int32))
+        if m_idx == 0 or not orig_shapes:
+            orig_shapes = model_shapes
+        if args.cache_dir is not None:
+            args.cache_dir.mkdir(parents=True, exist_ok=True)
+            cf = _cache_file(args.cache_dir, w_path, args.imgsz, model_aug)
+
+            def obj(arrs):  # ragged per-image arrays stored as a 1-D object array
+                out = np.empty(len(arrs), dtype=object)
+                for k, a in enumerate(arrs):
+                    out[k] = a
+                return out
+
+            np.savez(
+                cf,
+                files=np.array(img_paths),
+                is_rtdetr=np.array(is_rtdetr),
+                shapes=np.array(model_shapes, dtype=np.int32),
+                boxes=obj(per_model_boxes[m_idx]),
+                scores=obj(per_model_scores[m_idx]),
+                labels=obj(per_model_labels[m_idx]),
+            )
+            print(f"    saved predictions: {cf}")
 
     records: list[dict] = []
     for idx, (meta, lbl_p, img_p) in enumerate(zip(val_meta, lbl_paths, img_paths)):
         img_h, img_w = orig_shapes[idx]
         gt_cls, gt_boxes = read_gt_boxes_xyxy(lbl_p, img_w, img_h)
 
-        fused_boxes, fused_scores, fused_cls = weighted_boxes_fusion_single_image(
-            boxes_list=[per_model_boxes[m][idx] for m in range(len(args.weights))],
-            scores_list=[per_model_scores[m][idx] for m in range(len(args.weights))],
-            labels_list=[per_model_labels[m][idx] for m in range(len(args.weights))],
-            weights=model_weights,
-            iou_thr=args.iou_thr,
-            skip_box_thr=0.001,
+        fused_boxes, fused_scores, fused_cls = fuse_image(
+            [per_model_boxes[m][idx] for m in range(len(args.weights))],
+            [per_model_scores[m][idx] for m in range(len(args.weights))],
+            [per_model_labels[m][idx] for m in range(len(args.weights))],
+            img_w,
+            img_h,
+            args,
+            model_weights,
         )
+        if len(fused_scores) > args.max_det:
+            fused_boxes, fused_scores, fused_cls = (
+                fused_boxes[: args.max_det],
+                fused_scores[: args.max_det],
+                fused_cls[: args.max_det],
+            )
         tp10 = match_predictions_10iou(fused_boxes, fused_cls, gt_boxes, gt_cls)
         records.append(
             {
@@ -302,7 +431,10 @@ def run_benchmark(args: argparse.Namespace) -> None:
     }
 
     print("\n" + "=" * 72)
-    print(f"  WBF ENSEMBLE EVALUATION ({len(args.weights)} models, weights={model_weights}, iou_thr={args.iou_thr})")
+    print(
+        f"  ENSEMBLE EVALUATION ({len(args.weights)} models, fusion={args.fusion}, weights={model_weights}, "
+        f"iou_thr={args.iou_thr}, skip_box_thr={args.skip_box_thr}, pre_nms_iou={args.pre_nms_iou})"
+    )
     print("=" * 72)
     print(
         f"OVERALL ({overall['images']} imgs, {overall['gt_boxes']} boxes): "
@@ -334,6 +466,11 @@ def run_benchmark(args: argparse.Namespace) -> None:
             "weights": [str(w).replace("\\", "/") for w in args.weights],
             "model_weights": model_weights,
             "iou_thr": args.iou_thr,
+            "fusion": args.fusion,
+            "skip_box_thr": args.skip_box_thr,
+            "conf_type": args.conf_type,
+            "pre_nms_iou": args.pre_nms_iou,
+            "max_det": args.max_det,
             "imgsz": args.imgsz,
             "augment": args.augment,
             "elapsed_seconds": round(elapsed, 2),
@@ -511,6 +648,18 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p.add_argument("--augment", action="store_true", help="Enable Ultralytics Test-Time Augmentation (TTA).")
     p.add_argument("--batch", type=int, default=8)
     p.add_argument("--device", type=str, default="")
+    p.add_argument(
+        "--fusion",
+        choices=["zfturbo", "custom", "none"],
+        default="zfturbo",
+        help="zfturbo = standard WBF (ensemble-boxes package); custom = old in-file WBF; "
+        "none = no fusion (use with one model to check this metric against Ultralytics val).",
+    )
+    p.add_argument("--skip-box-thr", type=float, default=0.001, help="Drop raw boxes below this score before fusion.")
+    p.add_argument("--conf-type", type=str, default="avg", help="ensemble-boxes conf_type (avg, max, box_and_model_avg, absent_model_aware_avg).")
+    p.add_argument("--pre-nms-iou", type=float, default=0.0, help="If > 0, class-wise NMS on each model's boxes before fusion (cleans RT-DETR duplicates).")
+    p.add_argument("--max-det", type=int, default=300, help="Keep at most this many fused boxes per image (matches Ultralytics val).")
+    p.add_argument("--cache-dir", type=Path, default=None, help="Save/load per-model predictions here so fusion settings can be swept without new GPU inference.")
 
     # Benchmark mode
     p.add_argument("--dataset-dir", type=Path, default=None, help="Dataset directory for validation benchmark mode.")
