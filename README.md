@@ -3,20 +3,27 @@
 
 **Fed-Traffic-Vision** is a modular deep learning framework that unifies **four complementary public traffic datasets** (`UA-DETRAC`, `MIO-TCD`, `COCO 2017`, `VisDrone2019-DET`) to address class imbalance and domain shift in real-world traffic surveillance cameras, establishing the centralized baseline for **Flower (`flwr`)**–based **Cross-Domain Federated Learning**.
 
-[![Open In Colab (Latest Final: Scaled YOLO11l @ 800px — 70.02% mAP@50-95 | 90.63% mAP@50)](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/aydin-eng/fed-traffic-vision/blob/main/notebooks/05_yolo11l_scaled_4source.ipynb)
+[![Open In Colab (Latest: YOLO11l v6 @ 800px — 92.59% mAP@50 | 73.24% mAP@50-95)](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hazalinen/fed-traffic-vision/blob/experiments/notebooks/06_yolo11l_v6_moredata.ipynb)
+[![Open In Colab (RT-DETR-l v6 + YOLO11l WBF — 93.27% mAP@50)](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hazalinen/fed-traffic-vision/blob/experiments/notebooks/08_rtdetr_l_v6_wbf.ipynb)
+[![Open In Colab (Previous: Scaled YOLO11l @ 800px — 70.02% mAP@50-95 | 90.63% mAP@50)](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/aydin-eng/fed-traffic-vision/blob/main/notebooks/05_yolo11l_scaled_4source.ipynb)
 [![Open In Colab (Phase 1.5: 4-Source YOLO11m @ 800px — 90.65% mAP@50)](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/aydin-eng/fed-traffic-vision/blob/main/notebooks/02_centralized_4source_yolo11m_960.ipynb)
 [![Open In Colab (YOLO11m-P2 Stride-4 Small-Object)](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/aydin-eng/fed-traffic-vision/blob/main/notebooks/04_yolo11m_p2_small_object.ipynb)
 [![Open In Colab (Phase 1 Baseline: 3-Source YOLO11s)](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/aydin-eng/fed-traffic-vision/blob/main/notebooks/01_centralized_3source_yolo11s.ipynb)
 [![Open In Colab (Stage-2 Ablation: 960px 15-Epoch Fine-Tune)](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/aydin-eng/fed-traffic-vision/blob/main/notebooks/03_stage2_finetune_yolo11m_960.ipynb)
-[![YOLO11](https://img.shields.io/badge/Model-YOLO11l%20%7C%20YOLO11m%20%7C%20YOLO11s-orange.svg)](https://docs.ultralytics.com/)
+[![YOLO11](https://img.shields.io/badge/Model-YOLO11l%20%7C%20RT--DETR--l%20%7C%20YOLO11m-orange.svg)](https://docs.ultralytics.com/)
 [![Flower FL](https://img.shields.io/badge/Federated-Flower-blueviolet.svg)](https://flower.ai/)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 
 ---
 
-## 🏆 Latest Final Model: Scaled 4-Source `YOLO11l @ 800px` (**70.02% mAP@50-95** | **90.63% mAP@50**) + 3-Model WBF Ensemble
+## 🏆 Latest Results: `YOLO11l` on v6 Data (**92.59% mAP@50** | **73.24% mAP@50-95**) + `YOLO11l` × `RT-DETR-l` WBF (**93.27% mAP@50**)
 
-Our latest final model ([`notebooks/05_yolo11l_scaled_4source.ipynb`](notebooks/05_yolo11l_scaled_4source.ipynb)) scales real training data from `11,010` to **`13,810` multi-source frames** (`4,000` COCO 2017 minority + `3,000` quality-filtered VisDrone2019-DET + `3,910` MIO-TCD + `2,900` UA-DETRAC) while keeping the **`1,535`-image (`8,917` boxes) validation benchmark completely untouched**, and trains **`YOLO11l`** (`25.3M` params, `imgsz=800`, `40 epochs`, `cos_lr=True`, `close_mosaic=10`, `hsv_v=0.50`, `copy_paste=0.25`). It sets all-time project records for **`mAP@50-95` (`70.02%`)**, **Standard `mAP@50` (`90.32%`)**, and **Precision (`91.76%`)**, while fusing **`YOLO11l + Phase 1.5 YOLO11m + YOLO11m-P2`** via **Weighted Boxes Fusion (WBF)** ([`src/evaluate_wbf_ensemble.py`](src/evaluate_wbf_ensemble.py)) boosts cross-domain CCTV (`96.42%` UA-DETRAC, `93.48%` MIO-TCD), night (`94.22%`), and real-world dense scene detections (**63** highway / **86** intersection vehicles).
+The v6 dataset grows the training set from `13,810` to **`20,696` frames** (COCO 2017 minority target `8,000`, VisDrone2019-DET up to `6,000`, plus the unchanged UA-DETRAC and MIO-TCD pool) while the **`1,535`-image (`8,917` boxes) validation benchmark stays untouched**, so every number below is directly comparable with earlier rows.
+
+* **Best single model — `YOLO11l` v6** ([`notebooks/06_yolo11l_v6_moredata.ipynb`](notebooks/06_yolo11l_v6_moredata.ipynb)): from `yolo11l.pt` (COCO), `imgsz=800`, `60 epochs`, batch 16, L4 GPU, 11.1 h. **92.59% mAP@50 / 73.24% mAP@50-95** (TTA: **92.85% / 73.46%**), i.e. **+2.27 / +3.91 points** over the previous Scaled `YOLO11l` (05).
+* **Fine-tune ablation** ([`notebooks/07_yolo11l_v6_finetune.ipynb`](notebooks/07_yolo11l_v6_finetune.ipynb)): continuing the old 05 checkpoint on v6 data (SGD `lr0=0.001`, 15 epochs) plateaued at epoch 7 with 91.1% / 70.7%. Training from COCO weights on the larger set is clearly better.
+* **Transformer comparison — `RT-DETR-l` v6** ([`notebooks/08_rtdetr_l_v6_wbf.ipynb`](notebooks/08_rtdetr_l_v6_wbf.ipynb)): NMS-free, `imgsz=800`, 25 epochs, AdamW `lr0=1e-4`, FP32, 12.4 h. **92.22% mAP@50 / 70.26% mAP@50-95**; best of all models on `motorcycle` recall (81.1%) and `truck` recall (84.1%).
+* **Cross-architecture WBF (`YOLO11l` 06 + `RT-DETR-l` 08)**: standard Weighted Boxes Fusion ([`ensemble-boxes`](https://github.com/ZFTurbo/Weighted-Boxes-Fusion)), YOLO with TTA, class-wise NMS (`0.6`) on each model before fusion, `iou_thr=0.55`, `conf_type=max`, weights `1.2 : 1.0`. **93.27% mAP@50 / 72.95% mAP@50-95**, the highest mAP@50 of the project, with the largest gains on `truck` (91.44%) and `motorcycle` (89.48%). Cost: two models per image (~2× inference time).
 
 ### Overall Progression & Ablation Comparison (Same 1,535-Image Validation Split)
 
@@ -25,28 +32,35 @@ Our latest final model ([`notebooks/05_yolo11l_scaled_4source.ipynb`](notebooks/
 | **v1 Baseline** (`YOLO11n`, 640px) | UA-DETRAC only | 68.40% | 49.10% | 86.30% | 0.00% | 81.50% | 37.40% | 31 vehicles (`0 bus`) |
 | **Phase 1** (`YOLO11s`, 800px) | 3-Source (DETRAC + MIO-TCD + COCO) | 87.79% | 67.36% | 93.97% | 83.96% | 93.40% | 79.83% | 32 vehicles (`3 bus`) |
 | **Phase 1.5 Std** (`YOLO11m`, 800px) | 4-Source (`11,010` train) | 89.96% | 68.74% | 94.97% | 83.97% | 94.55% | 86.35% | 56 vehicles (`4 bus`, `13 truck`) |
-| **Phase 1.5 TTA** (`YOLO11m`, 800px) | 4-Source (`11,010` train) | **🏆 90.65%** | 69.69% | 94.99% | **🏆 84.48%** | 95.54% | 87.58% | 60 vehicles (`41 car, 15 truck, 4 bus`) |
+| **Phase 1.5 TTA** (`YOLO11m`, 800px) | 4-Source (`11,010` train) | **90.65%** | 69.69% | 94.99% | **84.48%** | 95.54% | 87.58% | 60 vehicles (`41 car, 15 truck, 4 bus`) |
 | *Stage-2 Ablation* (`YOLO11m`, 960px `AdamW`, 15 ep) | *4-Source (+ moto/bus aug)* | *88.62% / 89.50%* | *67.66% / 69.12%* | *94.62%* | *84.39%* | *94.31%* | *84.69%* | *50 vehicles TTA (`4 bus`)* |
 | `YOLO11m-P2` (Stride-4 `P2`, 800px Std / TTA) | 4-Source (COCO cleaned + 12px VisDrone) | 88.31% / 88.54% | 67.56% / 68.11% | 94.51% / 94.13% | 81.23% / 81.58% | 94.49% / 94.65% | 82.99% / 83.81% | 47 vehicles TTA (`6 bus, 16 truck`) |
-| **★ Latest — Scaled `YOLO11l` Std** (`800px`, 40 ep) | **Scaled 4-Source (`13,810` train)** | **90.32%** *(P: 🏆 91.76%)* | **69.33%** | **95.01%** | 82.92% | **🏆 96.15%** | **87.20%** | — |
-| **★ Latest — Scaled `YOLO11l` TTA** (`800px`, 40 ep) | **Scaled 4-Source (`13,810` train)** | **90.63%** *(P: 90.55%)* | **🏆 70.02%** | **🏆 95.13%** | 83.69% | **95.87%** | **🏆 87.81%** | **61 vehicles (`44 car, 12 truck, 5 bus`)** |
-| **★ Latest — WBF 3-Model Ensemble** (`11l + 11m + 11m-P2`, TTA)\* | Unified 4-Source (`iou_thr=0.55`) | *89.09%\** *(vs 87.60%)* | *66.12%\** | *94.33%\** | *81.08%\** | *94.54%\** | *86.41%\** | **🏆 63 vehicles (`42 car, 16 truck, 5 bus`)** |
+| **Scaled `YOLO11l` Std** (`800px`, 40 ep) | **Scaled 4-Source (`13,810` train)** | **90.32%** *(P: 91.76%)* | **69.33%** | **95.01%** | 82.92% | **96.15%** | **87.20%** | — |
+| **Scaled `YOLO11l` TTA** (`800px`, 40 ep) | **Scaled 4-Source (`13,810` train)** | **90.63%** *(P: 90.55%)* | **70.02%** | **95.13%** | 83.69% | **95.87%** | **87.81%** | **61 vehicles (`44 car, 12 truck, 5 bus`)** |
+| *Old WBF 3-Model Ensemble* (`11l + 11m + 11m-P2`, TTA)\* | Unified 4-Source (`iou_thr=0.55`) | *89.09%\** *(vs 87.60%)* | *66.12%\** | *94.33%\** | *81.08%\** | *94.54%\** | *86.41%\** | 63 vehicles (`42 car, 16 truck, 5 bus`) |
+| **★ `YOLO11l` v6 Std** (`800px`, 60 ep) | **v6 4-Source (`20,696` train)** | **92.59%** | **73.24%** | 95.49% | 87.64% | **🏆 97.12%** | 90.11% | — |
+| **★ `YOLO11l` v6 TTA** (`800px`, 60 ep) | **v6 4-Source (`20,696` train)** | **92.85%** | **🏆 73.46%** | **🏆 95.63%** | 88.58% | 96.89% | 90.28% | — |
+| *`YOLO11l` v6 fine-tune of 05* (SGD, 15 ep) | *v6 4-Source (`20,696` train)* | *91.10%* | *70.70%* | *95.30%* | *84.80%* | *96.10%* | *88.20%* | — |
+| **★ `RT-DETR-l` v6** (`800px`, 25 ep, FP32) | **v6 4-Source (`20,696` train)** | **92.22%** | 70.26% | 94.29% | **88.69%** | 95.60% | 90.30% | — |
+| **★ WBF `YOLO11l` v6 + `RT-DETR-l` v6**\*\* | v6 4-Source | **🏆 93.27%** | 72.95% | 95.18% | **🏆 89.48%** | 96.99% | **🏆 91.44%** | — |
 
-> **Why Scaled `YOLO11l` + WBF Ensemble Is Our Final Production Choice:** **Scaled `YOLO11l @ 800px`** achieves the project's first **`70.02% mAP@50-95`**, highest **Standard `mAP@50` (`90.32%`)**, highest **Precision (`91.76%` Std / `90.55%` TTA)**, and strongest `car` (`95.13%`), `bus` (`96.15%` Std / `95.87%` TTA), and `truck` (`87.81%`) scores — virtually matching Phase 1.5's `90.65%` TTA `mAP@50` (`90.63%`) with tighter box localization. Combining all three complementary checkpoints (`11l + 11m + 11m-P2`, weights `1.3 : 1.0 : 0.9`) via **WBF** further lifts real-world recall and challenging-domain robustness.  
-> \* *Note on WBF row:* `evaluate_wbf_ensemble.py` uses standalone 10-IoU matching where single-model Phase 1.5 scores `87.60%` `mAP@50`; under the exact same evaluator, 3-model WBF gains **`+1.49` mAP@50 points** (`89.09%`) and achieves the highest overall Recall (`84.41%`).  
-> 🔜 **Next Planned Experiment (Next Week):** Train an NMS-free Vision Transformer (**`RT-DETR-l`**) on the same 4-source dataset for a direct **CNN (`YOLO11l`) vs. Transformer (`RT-DETR-l`)** comparison and fuse them via **Cross-Architecture WBF Ensemble** (`YOLO11l + RT-DETR-l`).
+> **Current choice:** `YOLO11l` v6 is the best single model (highest mAP@50-95, one network, fastest). The `YOLO11l` + `RT-DETR-l` WBF ensemble gives the best mAP@50 (**93.27%**) where accuracy matters more than speed.
+> \* *Old WBF row:* measured with the earlier version of `evaluate_wbf_ensemble.py`, whose IoU-sorted matching under-scored models (single-model Phase 1.5 read `87.60%` there). Kept for history only.
+> \*\* *New WBF row:* measured after the evaluator was fixed to use confidence-ranked greedy matching identical to Ultralytics 8.4 (`ultralytics.utils.metrics._match_iou`). Check: `RT-DETR-l` alone scores **92.22%** in the script and in Ultralytics `val`. Under the same script `YOLO11l` v6 + TTA scores 91.89%, so the ensemble adds **+1.38 mAP@50** over it. Fusion settings were chosen on this validation split (7 settings tried), so the gain is slightly optimistic.
 
-### Per-Class Validation Performance (Latest `YOLO11l @ 800px`, Std / TTA)
+### Per-Class Validation Performance (Latest `YOLO11l` v6 @ 800px, Std / TTA)
 
 | Class | Precision (Std / TTA) | Recall (Std / TTA) | **mAP@50 (Std / TTA)** | **mAP@50-95 (Std / TTA)** |
 |---|---:|---:|---:|---:|
-| **`car`** | **94.14%** / 94.12% | 90.27% / 90.00% | 95.01% / **🏆 95.13%** | 71.89% / 71.81% |
-| **`motorcycle`** | 89.76% / **90.17%** | 70.22% / 70.20% | 82.92% / 83.69% | 52.39% / 54.49% |
-| **`bus`** | **94.26%** / 90.38% | 90.99% / **92.02%** | **🏆 96.15%** / 95.87% | **🏆 84.52%** / 83.95% |
-| **`truck`** | **88.89%** / 87.52% | 74.32% / 75.99% | 87.20% / **🏆 87.81%** | 68.51% / **🏆 69.83%** |
-| **ALL (Mean)** | **🏆 91.76%** / 90.55% | 81.45% / 82.05% | **90.32%** / **90.63%** | 69.33% / **🏆 70.02%** |
+| **`car`** | 92.82% / **94.11%** | **93.07%** / 91.65% | 95.49% / **95.63%** | **73.42%** / 73.28% |
+| **`motorcycle`** | 91.07% / **91.71%** | **79.86%** / 76.33% | 87.64% / **88.58%** | 60.05% / **60.44%** |
+| **`bus`** | **91.86%** / 90.92% | 94.30% / **94.64%** | **97.12%** / 96.89% | 86.47% / **86.72%** |
+| **`truck`** | **86.86%** / 86.59% | **82.26%** / 80.30% | 90.11% / **90.28%** | 73.01% / **73.39%** |
+| **ALL (Mean)** | 90.65% / **90.84%** | **87.37%** / 85.73% | 92.59% / **92.85%** | 73.24% / **73.46%** |
 
-### Cross-Domain & Weather Gains via WBF 3-Model Ensemble
+Compared with the previous Scaled `YOLO11l` (05, `13,810` frames), the extra data helps most where data was scarce: `motorcycle` mAP@50-95 **52.4% → 60.1%** and recall **70.2% → 79.9%**, `truck` recall **74.3% → 82.3%**.
+
+### Cross-Domain & Weather Gains via Old WBF 3-Model Ensemble (old evaluator, see note above)
 
 * **Validation Domain Jumps (vs Phase 1.5 under identical `predict` 10-IoU eval):** `ua_detrac` **`96.42%`** (`95.49%` → `+0.93`), `mio_tcd` **`93.48%`** (`92.83%` → `+0.65`), `coco2017` **`66.29%`** (`59.14%` → **`+7.15` pts**!), `night` **`94.22%`** (`90.50%` → **`+3.72` pts**!), overall Recall **`84.41%`**.
 
@@ -76,6 +90,8 @@ Evaluated on two independent, high-density real-world traffic scenes at `imgsz=8
 ---
 
 ## 🔍 Cross-Domain, Weather & Error Analysis (1,535 Validation Images)
+
+*(Numbers in this section come from the Phase 1.5 model and the older IoU-sorted matching, so they read slightly low; the conclusions still hold.)*
 
 Running [`src/analyze_errors_and_domains.py`](src/analyze_errors_and_domains.py) across all 1,535 validation images (`predict(conf=0.001, iou=0.60)`) revealed **exact bottlenecks** driving our next architectural upgrade ([`notebooks/04_yolo11m_p2_small_object.ipynb`](notebooks/04_yolo11m_p2_small_object.ipynb)):
 
@@ -110,7 +126,10 @@ pip install -r requirements.txt
 # 2. Run inference with the Latest Scaled YOLO11l model (+ TTA)
 python src/infer_test_photo.py --weights runs/yolo11l_4source_scaled_800/weights/best.pt --image test_photo.jpg --augment --model-label "YOLO11l Scaled 4-Source"
 
-# 3. Run 3-Model WBF Ensemble inference (+ TTA)
+# 3a. Benchmark the YOLO11l v6 + RT-DETR-l v6 WBF ensemble on the validation split
+python src/evaluate_wbf_ensemble.py --weights yolo11l_v6/best.pt rtdetr_l_v6/best.pt --model-weights 1.2 1.0 --dataset-dir unified_traffic_dataset_v6 --augment --pre-nms-iou 0.6 --conf-type max --iou-thr 0.55 --cache-dir wbf_cache --out-json wbf_metrics.json
+
+# 3b. Run 3-Model WBF Ensemble inference (+ TTA)
 python src/evaluate_wbf_ensemble.py --weights runs/yolo11l_4source_scaled_800/weights/best.pt runs/yolo11m_4source_800/weights/best.pt runs/yolo11m_p2_4source_800/weights/best.pt --model-weights 1.3 1.0 0.9 --image test_photo.jpg --augment
 
 # 4. Build the scaled 4-source dataset (UA-DETRAC + MIO-TCD + COCO 2017 + VisDrone2019)
@@ -121,14 +140,14 @@ python src/data/build_unified_dataset.py --detrac-images-zip DETRAC-Images.zip -
 
 ## 🌐 Two-Semester Project Roadmap
 
-### Semester 1: Multi-Source Centralized Detector Optimization (**70.02% mAP@50-95 | 90.65% mAP@50 Achieved**)
+### Semester 1: Multi-Source Centralized Detector Optimization (**73.46% mAP@50-95 | 93.27% mAP@50 Achieved**)
 * **UA-DETRAC (`src/data/prepare_detrac.py`):** Video-level zero-leakage stratified splitting, class-aware adaptive frame sampling (dense on `truck` & `bus`), and `<ignored_region>` masking.
 * **MIO-TCD Localization (`src/data/prepare_miotcd.py`):** Minority-prioritized extraction (`motorcycle`, `single_unit_truck`, `articulated_truck`) from 137,743 North American fixed highway/intersection CCTV frames.
 * **COCO 2017 Targeted Subset (`src/data/prepare_coco_subset.py`):** Downloads only the 241 MB annotation bundle and fetches selected minority-vehicle street images in parallel (scaled to `4,000` train frames via `--skip-existing`) without downloading the full 18 GB archive.
 * **VisDrone2019-DET Quality-Filtered (`src/data/prepare_visdrone.py`):** Adds `3,000` elevated/overpass high-density highway scenes while filtering sub-14px noisy specks and heavily occluded (`occlusion == 2`) boxes.
 * **Phase 1.5 Baseline (`notebooks/02_centralized_4source_yolo11m_960.ipynb`):** `YOLO11m @ 800px` achieving **90.65% mAP@50 (TTA)** / **89.96% (Standard)** on the 1,535-image benchmark.
 * **Latest Final Model & WBF Ensemble (`notebooks/05_yolo11l_scaled_4source.ipynb` & `src/evaluate_wbf_ensemble.py`):** Scaled `YOLO11l @ 800px` (`13,810` train frames) achieving **70.02% mAP@50-95**, **91.76% Precision**, and **90.63% mAP@50 (TTA)**, plus 3-model WBF Ensemble (`11l + 11m + 11m-P2`) boosting cross-domain CCTV (`96.42%` / `93.48%`) and `night` (`94.22%`) robustness.
-* **Upcoming (Next Week — `RT-DETR-l` + `YOLO11l` Cross-Architecture WBF Ensemble):** Train an NMS-free Vision Transformer detector (**`RT-DETR-l`**) on the identical 1,535-image benchmark for a direct **CNN (`YOLO11l`) vs. Transformer (`RT-DETR-l`)** thesis comparison, then fuse both diverse architectures via **WBF** to target dense overlapping traffic and parked motorcycle clusters.
+* **v6 Data + Best Models (`notebooks/06_…`, `07_…`, `08_…`):** `20,696` train frames; `YOLO11l` v6 **92.59% / 73.24%** (TTA 92.85% / 73.46%), `RT-DETR-l` v6 **92.22% / 70.26%**, and the cross-architecture **CNN + Transformer WBF ensemble at 93.27% mAP@50**.
 
 ### Semester 2: Cross-Domain Federated Learning with Flower (`flwr`)
 Each dataset domain naturally models a realistic **Non-IID Federated Learning Client**:
@@ -189,7 +208,10 @@ fed-traffic-vision/
 │   ├── phase1_5_results/                        # Primary (YOLO11m 4-source) plots, metrics & visuals
 │   └── yolo11l_scaled_results/                  # ★ LATEST: YOLO11l Scaled & WBF 3-Model Ensemble plots & visuals
 ├── notebooks/
-│   ├── 05_yolo11l_scaled_4source.ipynb          # ★ LATEST / FINAL: Scaled 4-source YOLO11l @ 800px (70.02% mAP@50-95, 90.63% mAP@50) + WBF Ensemble
+│   ├── 08_rtdetr_l_v6_wbf.ipynb                 # ★ RT-DETR-l on v6 (92.22% mAP@50) + YOLO11l WBF ensemble (93.27% mAP@50)
+│   ├── 07_yolo11l_v6_finetune.ipynb             # Ablation: fine-tune 05 checkpoint on v6 data (91.1% mAP@50)
+│   ├── 06_yolo11l_v6_moredata.ipynb             # ★ BEST SINGLE MODEL: YOLO11l on v6 data, 60 ep (92.59% mAP@50, 73.24% mAP@50-95)
+│   ├── 05_yolo11l_scaled_4source.ipynb          # Previous: Scaled 4-source YOLO11l @ 800px (70.02% mAP@50-95, 90.63% mAP@50) + WBF Ensemble
 │   ├── 02_centralized_4source_yolo11m_960.ipynb # Phase 1.5: 4-source YOLO11m @ 800px (90.65% mAP@50)
 │   ├── 04_yolo11m_p2_small_object.ipynb         # YOLO11m-P2 (stride-4) + clean 4-source T4 pipeline
 │   ├── 01_centralized_3source_yolo11s.ipynb     # Phase 1 Baseline: 3-source YOLO11s (87.79% mAP@50)
