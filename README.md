@@ -48,6 +48,17 @@ The v6 dataset grows the training set from `13,810` to **`20,696` frames** (COCO
 > \* *Old WBF row:* measured with the earlier version of `evaluate_wbf_ensemble.py`, whose IoU-sorted matching under-scored models (single-model Phase 1.5 read `87.60%` there). Kept for history only.
 > \*\* *New WBF row:* measured after the evaluator was fixed to use confidence-ranked greedy matching identical to Ultralytics 8.4 (`ultralytics.utils.metrics._match_iou`). Check: `RT-DETR-l` alone scores **92.22%** in the script and in Ultralytics `val`. Under the same script `YOLO11l` v6 + TTA scores 91.89%, so the ensemble adds **+1.38 mAP@50** over it. Fusion settings were chosen on this validation split (7 settings tried), so the gain is slightly optimistic.
 
+### Other Experiments on v6 (Same Evaluator, Same 1,535-Image Split)
+
+| Experiment | mAP@50 | mAP@50-95 | Result |
+|---|---:|---:|---|
+| 3-model WBF (`YOLO11l` 06 + fine-tune 07 + `RT-DETR-l` 08) | 93.38% | 72.93% | +0.11 over 2-model WBF, within noise; not worth a third model |
+| SAHI sliced inference, `YOLO11l` 06, 640px tiles (no TTA) | 89.74% | 68.81% | **−1.66** vs. 91.40% without SAHI |
+| SAHI sliced inference, `YOLO11l` 06, 512px tiles (no TTA) | 88.36% | 66.58% | **−3.04**; val images are only 640–960px, so tiles cut vehicles and precision drops (91.3% → 84.5%) |
+| Class-specific confidence thresholds | — | — | Not a mAP change: mAP already integrates over all thresholds; only useful for deployment |
+
+**Label audit ([`notebooks/09_label_audit_motorcycle.ipynb`](notebooks/09_label_audit_motorcycle.ipynb), [`src/audit_labels.py`](src/audit_labels.py)):** `YOLO11l` 06 was run on 500 random motorcycle training images and compared with the labels (report only, nothing changed, val untouched). Manual review of the flagged images showed that **motorcycle labels are largely correct**, so relabeling would not help this class. The audit did find a data-pipeline issue: VisDrone boxes filtered out as too small (`<14px`) or heavily occluded are dropped from the labels but left visible in the image (164 of 229 flagged images were VisDrone), so the model is penalized for detecting real cars. The planned fix is to gray them out like UA-DETRAC ignored regions in the next dataset build. Motorcycle data is close to exhausted in the four sources (train set: 3,096 of ~3,500 COCO 2017 motorcycle images, 1,426 MIO-TCD, 3,260 VisDrone).
+
 ### Per-Class Validation Performance (Latest `YOLO11l` v6 @ 800px, Std / TTA)
 
 | Class | Precision (Std / TTA) | Recall (Std / TTA) | **mAP@50 (Std / TTA)** | **mAP@50-95 (Std / TTA)** |
@@ -208,6 +219,7 @@ fed-traffic-vision/
 │   ├── phase1_5_results/                        # Primary (YOLO11m 4-source) plots, metrics & visuals
 │   └── yolo11l_scaled_results/                  # ★ LATEST: YOLO11l Scaled & WBF 3-Model Ensemble plots & visuals
 ├── notebooks/
+│   ├── 09_label_audit_motorcycle.ipynb          # Label audit: model vs. labels on motorcycle training images (report only)
 │   ├── 08_rtdetr_l_v6_wbf.ipynb                 # ★ RT-DETR-l on v6 (92.22% mAP@50) + YOLO11l WBF ensemble (93.27% mAP@50)
 │   ├── 07_yolo11l_v6_finetune.ipynb             # Ablation: fine-tune 05 checkpoint on v6 data (91.1% mAP@50)
 │   ├── 06_yolo11l_v6_moredata.ipynb             # ★ BEST SINGLE MODEL: YOLO11l on v6 data, 60 ep (92.59% mAP@50, 73.24% mAP@50-95)
