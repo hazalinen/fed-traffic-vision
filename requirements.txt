@@ -9,3 +9,4 @@ matplotlib>=3.7.0
 pyyaml>=6.0
 tqdm>=4.65.0
 Pillow>=10.0.0
+ensemble-boxes>=1.0.9
