@@ -101,11 +101,30 @@ def match_predictions_10iou(
     gt_boxes: np.ndarray,
     gt_cls: np.ndarray,
 ) -> np.ndarray:
-    """Match class-consistent predictions (sorted descending by conf) against GT across 10 IoU thresholds."""
+    """Match class-consistent predictions against GT across 10 IoU thresholds.
+
+    Predictions must be sorted by descending confidence. Each prediction, in that order, takes the
+    best still-unmatched GT box (COCO-style greedy matching, same as Ultralytics 8.4 ``_match_iou``).
+    The older IoU-sorted matching let low-confidence duplicates "steal" GT boxes from the
+    high-confidence prediction, which badly under-scored RT-DETR (no NMS, many duplicates).
+    """
     n_pred = len(pred_boxes)
     correct = np.zeros((n_pred, len(IOU_THRESHOLDS)), dtype=bool)
     if n_pred == 0 or len(gt_boxes) == 0:
         return correct
+
+    iou_mat = compute_iou_matrix(gt_boxes, pred_boxes)  # (M_gt, N_pred)
+    iou_mat = iou_mat * (gt_cls[:, None] == pred_cls[None, :])
+    thresholds = np.asarray(IOU_THRESHOLDS, dtype=np.float32)
+    matched = np.zeros((len(gt_boxes), len(thresholds)), dtype=bool)
+    cols = np.arange(len(thresholds))
+    for j in np.flatnonzero((iou_mat >= thresholds.min()).any(0)):
+        available = np.where(matched, 0.0, iou_mat[:, j, None])
+        k = available.argmax(0)
+        hits = available[k, cols] >= thresholds
+        correct[j] = hits
+        matched[k, cols] |= hits
+    return correct
 
     iou_mat = compute_iou_matrix(gt_boxes, pred_boxes)  # (M_gt, N_pred)
     same_cls = gt_cls[:, None] == pred_cls[None, :]
