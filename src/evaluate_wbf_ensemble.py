@@ -125,11 +125,57 @@ def fuse_image(
     return fb[order], fs[order], fl[order]
 
 
-def _cache_file(cache_dir: Path, w_path, imgsz: int, aug: bool) -> Path:
+def _cache_file(cache_dir: Path, w_path, imgsz: int, aug: bool, sahi_tag: str = "") -> Path:
     """Per-model prediction cache file (one inference pass, many fusion settings)."""
     w = Path(w_path)
-    tag = f"{w.parent.name}_{w.stem}_{imgsz}_{'tta' if aug else 'std'}"
+    tag = f"{w.parent.name}_{w.stem}_{imgsz}_{'tta' if aug else 'std'}{sahi_tag}"
     return cache_dir / f"preds_{tag}.npz"
+
+
+def _sahi_tag(args) -> str:
+    return f"_sahi{args.sahi_slice}o{int(round(100 * args.sahi_overlap))}" if args.sahi else ""
+
+
+def _sahi_predict_all(w_path, img_paths: list[str], args, device) -> tuple[list, list, list, list]:
+    """Sliced inference (SAHI): full image + overlapping tiles, merged per image."""
+    from sahi import AutoDetectionModel
+    from sahi.predict import get_sliced_prediction
+
+    det = AutoDetectionModel.from_pretrained(
+        model_type="ultralytics",
+        model_path=str(w_path),
+        confidence_threshold=args.sahi_conf,
+        device=("cuda:0" if device in (0, "0") else str(device)) if device != "" else None,
+        image_size=args.imgsz,
+    )
+    boxes, scores, labels, shapes = [], [], [], []
+    for k, path in enumerate(img_paths):
+        res = get_sliced_prediction(
+            path,
+            det,
+            slice_height=args.sahi_slice,
+            slice_width=args.sahi_slice,
+            overlap_height_ratio=args.sahi_overlap,
+            overlap_width_ratio=args.sahi_overlap,
+            perform_standard_pred=True,
+            postprocess_type=args.sahi_postprocess,
+            postprocess_match_metric="IOS",
+            postprocess_match_threshold=0.5,
+            verbose=0,
+        )
+        shapes.append((int(res.image_height), int(res.image_width)))
+        objs = res.object_prediction_list
+        if objs:
+            boxes.append(np.array([o.bbox.to_xyxy() for o in objs], dtype=np.float32))
+            scores.append(np.array([o.score.value for o in objs], dtype=np.float32))
+            labels.append(np.array([o.category.id for o in objs], dtype=np.int32))
+        else:
+            boxes.append(np.zeros((0, 4), np.float32))
+            scores.append(np.zeros((0,), np.float32))
+            labels.append(np.zeros((0,), np.int32))
+        if (k + 1) % 250 == 0:
+            print(f"    SAHI {k + 1}/{len(img_paths)}")
+    return boxes, scores, labels, shapes
 
 
 def weighted_boxes_fusion_single_image(
@@ -307,8 +353,8 @@ def run_benchmark(args: argparse.Namespace) -> None:
     for m_idx, w_path in enumerate(args.weights):
         cache_hit = None
         if args.cache_dir is not None:
-            cf_aug = _cache_file(args.cache_dir, w_path, args.imgsz, args.augment)
-            cf_std = _cache_file(args.cache_dir, w_path, args.imgsz, False)
+            cf_aug = _cache_file(args.cache_dir, w_path, args.imgsz, args.augment and not args.sahi, _sahi_tag(args))
+            cf_std = _cache_file(args.cache_dir, w_path, args.imgsz, False, _sahi_tag(args))
             if cf_aug.exists():
                 cache_hit = cf_aug
             elif cf_std.exists() and bool(np.load(cf_std, allow_pickle=True)["is_rtdetr"]):
@@ -327,41 +373,49 @@ def run_benchmark(args: argparse.Namespace) -> None:
 
         model = _load_model(w_path)
         is_rtdetr = _is_rtdetr(model)
-        model_aug = args.augment and not is_rtdetr
+        model_aug = args.augment and not is_rtdetr and not args.sahi
         model_half = use_half and not is_rtdetr
         model_shapes: list[tuple[int, int]] = []
-        print(
-            f"[{m_idx + 1}/{len(args.weights)}] Running inference: {w_path} "
-            f"({'RT-DETR FP32' if is_rtdetr else 'YOLO'}, imgsz={args.imgsz}, TTA={model_aug})"
-        )
-        for start in range(0, n_imgs, args.batch):
-            batch_imgs = img_paths[start : start + args.batch]
-            preds = model.predict(
-                source=batch_imgs,
-                imgsz=args.imgsz,
-                conf=0.001,
-                iou=0.65,
-                max_det=300,
-                augment=model_aug,
-                half=model_half,
-                device=device,
-                verbose=False,
+        if args.sahi:
+            if is_rtdetr:
+                raise ValueError("--sahi is only supported for YOLO weights.")
+            print(f"[{m_idx + 1}/{len(args.weights)}] SAHI sliced inference: {w_path} "
+                  f"(slice={args.sahi_slice}, overlap={args.sahi_overlap}, imgsz={args.imgsz})")
+            b, sc, lb, model_shapes = _sahi_predict_all(w_path, img_paths, args, device)
+            per_model_boxes[m_idx], per_model_scores[m_idx], per_model_labels[m_idx] = b, sc, lb
+        else:
+            print(
+                f"[{m_idx + 1}/{len(args.weights)}] Running inference: {w_path} "
+                f"({'RT-DETR FP32' if is_rtdetr else 'YOLO'}, imgsz={args.imgsz}, TTA={model_aug})"
             )
-            for res in preds:
-                model_shapes.append((int(res.orig_shape[0]), int(res.orig_shape[1])))
-                if res.boxes is not None and len(res.boxes) > 0:
-                    per_model_boxes[m_idx].append(res.boxes.xyxy.cpu().numpy().astype(np.float32))
-                    per_model_scores[m_idx].append(res.boxes.conf.cpu().numpy().astype(np.float32))
-                    per_model_labels[m_idx].append(res.boxes.cls.cpu().numpy().astype(np.int32))
-                else:
-                    per_model_boxes[m_idx].append(np.zeros((0, 4), dtype=np.float32))
-                    per_model_scores[m_idx].append(np.zeros((0,), dtype=np.float32))
-                    per_model_labels[m_idx].append(np.zeros((0,), dtype=np.int32))
+            for start in range(0, n_imgs, args.batch):
+                batch_imgs = img_paths[start : start + args.batch]
+                preds = model.predict(
+                    source=batch_imgs,
+                    imgsz=args.imgsz,
+                    conf=0.001,
+                    iou=0.65,
+                    max_det=300,
+                    augment=model_aug,
+                    half=model_half,
+                    device=device,
+                    verbose=False,
+                )
+                for res in preds:
+                    model_shapes.append((int(res.orig_shape[0]), int(res.orig_shape[1])))
+                    if res.boxes is not None and len(res.boxes) > 0:
+                        per_model_boxes[m_idx].append(res.boxes.xyxy.cpu().numpy().astype(np.float32))
+                        per_model_scores[m_idx].append(res.boxes.conf.cpu().numpy().astype(np.float32))
+                        per_model_labels[m_idx].append(res.boxes.cls.cpu().numpy().astype(np.int32))
+                    else:
+                        per_model_boxes[m_idx].append(np.zeros((0, 4), dtype=np.float32))
+                        per_model_scores[m_idx].append(np.zeros((0,), dtype=np.float32))
+                        per_model_labels[m_idx].append(np.zeros((0,), dtype=np.int32))
         if m_idx == 0 or not orig_shapes:
             orig_shapes = model_shapes
         if args.cache_dir is not None:
             args.cache_dir.mkdir(parents=True, exist_ok=True)
-            cf = _cache_file(args.cache_dir, w_path, args.imgsz, model_aug)
+            cf = _cache_file(args.cache_dir, w_path, args.imgsz, model_aug, _sahi_tag(args))
 
             def obj(arrs):  # ragged per-image arrays stored as a 1-D object array
                 out = np.empty(len(arrs), dtype=object)
@@ -659,6 +713,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p.add_argument("--conf-type", type=str, default="avg", help="ensemble-boxes conf_type (avg, max, box_and_model_avg, absent_model_aware_avg).")
     p.add_argument("--pre-nms-iou", type=float, default=0.0, help="If > 0, class-wise NMS on each model's boxes before fusion (cleans RT-DETR duplicates).")
     p.add_argument("--max-det", type=int, default=300, help="Keep at most this many fused boxes per image (matches Ultralytics val).")
+    p.add_argument("--sahi", action="store_true", help="Sliced inference (SAHI) for YOLO weights: full image + tiles.")
+    p.add_argument("--sahi-slice", type=int, default=512, help="SAHI tile size in pixels.")
+    p.add_argument("--sahi-overlap", type=float, default=0.2, help="SAHI tile overlap ratio.")
+    p.add_argument("--sahi-conf", type=float, default=0.01, help="SAHI per-tile confidence threshold.")
+    p.add_argument("--sahi-postprocess", default="GREEDYNMM", choices=["GREEDYNMM", "NMM", "NMS", "LSNMS"])
     p.add_argument("--cache-dir", type=Path, default=None, help="Save/load per-model predictions here so fusion settings can be swept without new GPU inference.")
 
     # Benchmark mode
