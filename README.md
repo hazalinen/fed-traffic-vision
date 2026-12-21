@@ -180,7 +180,7 @@ Raw camera images remain local on each client; only model parameter updates are 
 
 **Implementation ([`src/federated/`](src/federated/), [`docker/`](docker/README.md)):** a Flower 1.46 app (`fedtraffic`) with one SuperLink server and one SuperNode per client. Aggregation strategies: `fedavg`, `fedavg-unweighted`, `krum`, `multikrum`, `median`, `trimmed-mean`. Client attack / fault modes for the robustness study: `sign-flip`, `noise`, `label-flip`, `label-noise`. `prepare_clients.py --mix 0..1` moves the split from one-client-per-source (Non-IID) to IID. The same app runs in Colab (simulation) and in Docker on WSL2, where each client is a separate container so network conditions (delay, bandwidth, loss, stragglers) can be shaped with `tc netem`.
 
-**Results so far (YOLO11n @ 640px, see [`results/README.md`](results/README.md)):**
+**Preliminary pilot run (small `YOLO11n @ 640px`, used to validate the FL pipeline before moving to the final `YOLO11l` setup; see [`results/README.md`](results/README.md)):**
 
 | Run | mAP@50 | mAP@50-95 |
 |---|---|---|

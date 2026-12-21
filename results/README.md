@@ -1,4 +1,6 @@
-# Sonuçlar
+# Sonuçlar (ön deneme, YOLO11n)
+
+Bu klasördeki sonuçlar FL altyapısını doğrulamak için küçük `YOLO11n` modeliyle yapılan ön denemelerdir. Asıl deneyler `YOLO11l @ 800px` ile tekrarlanacaktır.
 
 ## FedAvg, 4 istemci, tam veri, 50 tur (`fedavg_full_r50/`)
 
