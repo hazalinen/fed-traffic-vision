@@ -7,6 +7,7 @@ __pycache__/
 .venv/
 venv/
 env/
+.env
 
 # Training & caches
 runs/
@@ -29,3 +30,4 @@ Thumbs.db
 *.zip
 *.pt
 !detrac_xml_annotations.zip
+data/

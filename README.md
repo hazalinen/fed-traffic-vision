@@ -147,6 +147,15 @@ python src/evaluate_wbf_ensemble.py --weights runs/yolo11l_4source_scaled_800/we
 python src/data/build_unified_dataset.py --detrac-images-zip DETRAC-Images.zip --miotcd-tar MIO-TCD-Localization.tar --coco-max-train 4000 --visdrone-max-train 3000
 ```
 
+### Docker / WSL2 bellek ayarı
+
+WSL2 için Windows kullanıcı profilinizdeki `%UserProfile%\.wslconfig` dosyasına aşağıdaki ayarı ekleyerek WSL belleğini 12 GB ile sınırlayın. Değişiklikten sonra PowerShell'de `wsl --shutdown` çalıştırıp WSL2'yi yeniden başlatın:
+
+```ini
+[wsl2]
+memory=12GB
+```
+
 ---
 
 ## 🌐 Two-Semester Project Roadmap
@@ -168,6 +177,20 @@ Each dataset domain naturally models a realistic **Non-IID Federated Learning Cl
 * **Client 4 (`visdrone2019`):** Elevated overpass / aerial high-density highway cameras
 
 Raw camera images remain local on each client; only model parameter updates are aggregated on the central server via **FedAvg / FedProx**.
+
+**Implementation ([`src/federated/`](src/federated/), [`docker/`](docker/README.md)):** a Flower 1.46 app (`fedtraffic`) with one SuperLink server and one SuperNode per client. Aggregation strategies: `fedavg`, `fedavg-unweighted`, `krum`, `multikrum`, `median`, `trimmed-mean`. Client attack / fault modes for the robustness study: `sign-flip`, `noise`, `label-flip`, `label-noise`. `prepare_clients.py --mix 0..1` moves the split from one-client-per-source (Non-IID) to IID. The same app runs in Colab (simulation) and in Docker on WSL2, where each client is a separate container so network conditions (delay, bandwidth, loss, stragglers) can be shaped with `tc netem`.
+
+**Results so far (YOLO11n @ 640px, see [`results/README.md`](results/README.md)):**
+
+| Run | mAP@50 | mAP@50-95 |
+|---|---|---|
+| Centralized YOLO11n, 50 epochs (`notebooks/02b_…`) | 86.14% | 64.64% |
+| FedAvg, 4 source clients, 50 rounds × 1 local epoch (`notebooks/10_…`) | 77.33% | 57.01% |
+| Local-only baselines, one model per client (`notebooks/11_…`) | see notebook | |
+
+Network experiments (7 `tc netem` scenarios) are in [`results/network/`](results/network/); security experiment configs (9 runs, 5 clients, 1 malicious) are in [`experiments/security/`](experiments/security/README.md).
+
+**Next:** rerun the study with the frozen Semester-1 detector setup (`YOLO11l @ 800px`) on the university lab GPUs: FedAvg 50+ rounds, local baselines, robustness (Krum / median vs. sign-flip, label-flip, label-noise), Non-IID degree (`--mix 0 / 0.5 / 1`, weighted vs. unweighted FedAvg), and network scenarios plus model-update compression.
 
 ---
 
@@ -200,7 +223,11 @@ fed-traffic-vision/
 │   │   ├── prepare_visdrone.py                  # Quality-filtered VisDrone2019 4th-source extractor
 │   │   ├── augment_minority.py                  # Train-only 12-recipe traffic augmentation engine
 │   │   └── build_unified_dataset.py             # 4-source unified dataset orchestrator
-│   ├── federated/                               # Semester 2: Flower FL client/server modules
+│   ├── federated/                               # Semester 2: Flower app `fedtraffic` (see pyproject.toml)
+│   │   ├── prepare_clients.py                   # Per-source client split, --mix (IID degree), split/corrupt clients
+│   │   ├── fedtraffic/server_app.py             # Server: strategies (FedAvg, Krum, Median, ...), per-round eval, resume
+│   │   ├── fedtraffic/client_app.py             # Client: local YOLO training, attack/fault modes
+│   │   └── fedtraffic/task.py                   # Shared YOLO training/eval helpers, GPU lock
 │   ├── infer_test_photo.py                      # Primary YOLO11m 4-source inference & comparison script
 │   ├── evaluate_phase1_5.py                     # SAHI & 1-week evolution evaluator
 │   ├── evaluate_wbf_ensemble.py                 # Multi-model Weighted Boxes Fusion (WBF) evaluator
@@ -218,12 +245,18 @@ fed-traffic-vision/
 │   ├── phase1_results/                          # Phase 1 (YOLO11s 3-source) baseline archive
 │   ├── phase1_5_results/                        # Primary (YOLO11m 4-source) plots, metrics & visuals
 │   └── yolo11l_scaled_results/                  # ★ LATEST: YOLO11l Scaled & WBF 3-Model Ensemble plots & visuals
+├── docker/                                      # Docker/WSL2 FL setup, network experiments (README in Turkish)
+├── experiments/security/                        # Robustness experiment configs (TOML)
+├── results/                                     # FL results: FedAvg 50 rounds, network scenarios, test-set eval
 ├── notebooks/
+│   ├── 11_local_baseline_yolo11n.ipynb          # Semester 2: local-only baselines (each client trains alone)
+│   ├── 10_federated_fedavg_flower_yolo11n.ipynb # Semester 2: FedAvg with Flower, 4 clients, 50 rounds (77.33% mAP@50)
 │   ├── 09_label_audit_motorcycle.ipynb          # Label audit: model vs. labels on motorcycle training images (report only)
 │   ├── 08_rtdetr_l_v6_wbf.ipynb                 # ★ RT-DETR-l on v6 (92.22% mAP@50) + YOLO11l WBF ensemble (93.27% mAP@50)
 │   ├── 07_yolo11l_v6_finetune.ipynb             # Ablation: fine-tune 05 checkpoint on v6 data (91.1% mAP@50)
 │   ├── 06_yolo11l_v6_moredata.ipynb             # ★ BEST SINGLE MODEL: YOLO11l on v6 data, 60 ep (92.59% mAP@50, 73.24% mAP@50-95)
 │   ├── 05_yolo11l_scaled_4source.ipynb          # Previous: Scaled 4-source YOLO11l @ 800px (70.02% mAP@50-95, 90.63% mAP@50) + WBF Ensemble
+│   ├── 02b_centralized_4source_yolo11n_640.ipynb # Centralized YOLO11n reference for FL (86.14% mAP@50)
 │   ├── 02_centralized_4source_yolo11m_960.ipynb # Phase 1.5: 4-source YOLO11m @ 800px (90.65% mAP@50)
 │   ├── 04_yolo11m_p2_small_object.ipynb         # YOLO11m-P2 (stride-4) + clean 4-source T4 pipeline
 │   ├── 01_centralized_3source_yolo11s.ipynb     # Phase 1 Baseline: 3-source YOLO11s (87.79% mAP@50)

@@ -1,0 +1,8 @@
+scenario,netem_parameters,round1_s,round2_s,round2_diff_percent,round2_map50,round2_map50_95
+baseline,none,136.1,107.6,0.0,0.56480,0.39723
+delay100,"delay 100ms 20ms",353.8,181.6,68.8,0.56478,0.39721
+delay300,"delay 300ms 50ms",441.6,441.7,310.5,0.56478,0.39722
+rate20,rate 20mbit,112.5,116.7,8.5,0.56476,0.39721
+rate5,rate 5mbit,110.3,113.1,5.1,0.56477,0.39721
+lossy,"delay 100ms loss 2%",200.3,208.3,93.6,0.56478,0.39723
+straggler,"visdrone2019: delay 500ms rate 2mbit",530.2,516.6,380.1,0.56479,0.39721

@@ -1,0 +1,56 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fedtraffic"
+version = "0.1.0"
+description = "Fed-Traffic-Vision: federated YOLO11n vehicle detection with Flower"
+license = { file = "LICENSE" }
+dependencies = [
+    "flwr>=1.46.0,<1.47.0",
+    "ultralytics==8.4.239",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["."]
+
+[tool.flwr.app]
+publisher = "fedtraffic"
+fab-format-version = 1
+flwr-version-target = "1.46.0"
+
+[tool.flwr.app.components]
+serverapp = "fedtraffic.server_app:app"
+clientapp = "fedtraffic.client_app:app"
+
+# Defaults. Override at run time, e.g.:
+#   flwr run src/federated fedtraffic --stream --run-config 'num-server-rounds=10 data-root="/data"'
+[tool.flwr.app.config]
+num-server-rounds = 3        # federated rounds
+min-nodes = 4                # wait for all 4 camera clients
+local-epochs = 1             # local YOLO epochs per round
+imgsz = 640
+batch = 16
+workers = 2                  # dataloader workers (keeps container RAM under control)
+# Optimizer matches the centralized YOLO11n baseline: Ultralytics 'auto' chose
+# AdamW(lr=0.00125, momentum=0.9) there, with lrf=0.01 linear decay.
+optimizer = "AdamW"
+lr0 = 0.00125                # learning rate in round 1
+lrf = 0.01                   # learning rate in the last round = lr0 * lrf (linear decay over rounds)
+momentum = 0.9
+base-weights = "yolo11n.pt"  # COCO-pretrained starting point
+data-root = "/data"          # dataset root: /data in Docker, /content/unified_traffic_dataset_4source in Colab
+out-dir = "/runs/fl"         # where metrics, logs and the final model are written
+run-name = "fedavg"          # sub-folder of out-dir for this experiment
+resume = false               # true: continue <out-dir>/<run-name> from latest.pt
+round-timeout = 14400        # seconds the server waits for client replies (4 h)
+seed = 42
+# Aggregation: fedavg | fedavg-unweighted | krum | multikrum | median | trimmed-mean
+strategy = "fedavg"
+num-malicious = 1            # f for krum/multikrum (needs min-nodes >= 2f + 3)
+trim-beta = 0.2              # trimmed-mean: share cut from each side
+# Robustness experiments: none | sign-flip | noise | label-flip | label-noise
+attack = "none"
+attack-clients = ""          # comma-separated client-ids that misbehave, e.g. "mio_tcd_b"
+attack-scale = 4.0           # sign-flip: update multiplier; noise: noise std in units of the layer std

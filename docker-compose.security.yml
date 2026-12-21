@@ -1,0 +1,36 @@
+# 5-client setup for the security experiments (experiments/security/):
+# MIO-TCD is split into mio_tcd_a (honest) and mio_tcd_b (attacker / faulty client).
+# Prepare the data first:  prepare_clients.py --max-train-per-client 500 --split-client mio_tcd --corrupt-clients mio_tcd_b
+#   docker compose -f docker-compose.yml -f docker-compose.security.yml up -d
+services:
+  mio_tcd:
+    command:
+      - flower-supernode
+      - --insecure
+      - --superlink
+      - server:8000
+      - --isolation
+      - subprocess
+      - --node-config
+      - client-id="mio_tcd_a" data-config="/data/clients/mio_tcd_a.yaml"
+    environment:
+      CLIENT_ID: mio_tcd_a
+
+  mio_tcd_b:
+    extends:
+      file: docker-compose.yml
+      service: mio_tcd
+    command:
+      - flower-supernode
+      - --insecure
+      - --superlink
+      - server:8000
+      - --isolation
+      - subprocess
+      - --node-config
+      - client-id="mio_tcd_b" data-config="/data/clients/mio_tcd_b.yaml"
+    environment:
+      CLIENT_ID: mio_tcd_b
+    depends_on:
+      server:
+        condition: service_healthy

@@ -1,0 +1,11 @@
+# Security experiment: multikrum_labelflip
+# Run inside the server container:
+#   flwr run src/federated fedtraffic --stream --run-config experiments/security/multikrum_labelflip.toml
+num-server-rounds = 15
+min-nodes = 5
+run-name = "sec_multikrum_labelflip"
+strategy = "multikrum"
+num-malicious = 1
+attack = "label-flip"
+attack-clients = "mio_tcd_b"
+attack-scale = 10.0
