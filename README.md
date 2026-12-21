@@ -169,6 +169,8 @@ Each dataset domain naturally models a realistic **Non-IID Federated Learning Cl
 
 Raw camera images remain local on each client; only model parameter updates are aggregated on the central server via **FedAvg / FedProx**.
 
+**Implementation ([`src/federated/`](src/federated/README.md), [`notebooks/10_federated_fedavg_yolo11l.ipynb`](notebooks/10_federated_fedavg_yolo11l.ipynb)):** The frozen `YOLO11l` 06 model (92.59% mAP@50) is the starting global model. Each round every client fine-tunes it on its own source only, the server takes the sample-weighted average (FedAvg; FedProx with `--mu > 0`), and the new global model is scored on the same 1,535-frame val set as all centralized experiments. `simulate.py` runs all clients on one GPU (restart-safe for Colab); `flower_server.py` / `flower_client.py` run the same training code across machines with Flower.
+
 ---
 
 ## 🧪 Comprehensive Traffic Data Augmentation (12-Recipe Engine)
@@ -200,7 +202,12 @@ fed-traffic-vision/
 │   │   ├── prepare_visdrone.py                  # Quality-filtered VisDrone2019 4th-source extractor
 │   │   ├── augment_minority.py                  # Train-only 12-recipe traffic augmentation engine
 │   │   └── build_unified_dataset.py             # 4-source unified dataset orchestrator
-│   ├── federated/                               # Semester 2: Flower FL client/server modules
+│   ├── federated/                               # Semester 2: federated learning (see src/federated/README.md)
+│   │   ├── prepare_clients.py                   # Split the unified dataset into 4 source clients (symlinks)
+│   │   ├── core.py                              # Local training, FedAvg/FedProx, global checkpoint, evaluation
+│   │   ├── simulate.py                          # Single-machine FL simulation (restart-safe, Colab)
+│   │   ├── flower_server.py                     # Flower server for multi-machine runs
+│   │   └── flower_client.py                     # Flower client (one per data source / GPU)
 │   ├── infer_test_photo.py                      # Primary YOLO11m 4-source inference & comparison script
 │   ├── evaluate_phase1_5.py                     # SAHI & 1-week evolution evaluator
 │   ├── evaluate_wbf_ensemble.py                 # Multi-model Weighted Boxes Fusion (WBF) evaluator
@@ -219,6 +226,7 @@ fed-traffic-vision/
 │   ├── phase1_5_results/                        # Primary (YOLO11m 4-source) plots, metrics & visuals
 │   └── yolo11l_scaled_results/                  # ★ LATEST: YOLO11l Scaled & WBF 3-Model Ensemble plots & visuals
 ├── notebooks/
+│   ├── 10_federated_fedavg_yolo11l.ipynb        # Semester 2: FedAvg over 4 source clients from the frozen YOLO11l (06)
 │   ├── 09_label_audit_motorcycle.ipynb          # Label audit: model vs. labels on motorcycle training images (report only)
 │   ├── 08_rtdetr_l_v6_wbf.ipynb                 # ★ RT-DETR-l on v6 (92.22% mAP@50) + YOLO11l WBF ensemble (93.27% mAP@50)
 │   ├── 07_yolo11l_v6_finetune.ipynb             # Ablation: fine-tune 05 checkpoint on v6 data (91.1% mAP@50)
