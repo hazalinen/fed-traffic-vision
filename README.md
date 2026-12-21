@@ -190,7 +190,7 @@ Raw camera images remain local on each client; only model parameter updates are 
 
 Network experiments (7 `tc netem` scenarios) are in [`results/network/`](results/network/); security experiment configs (9 runs, 5 clients, 1 malicious) are in [`experiments/security/`](experiments/security/README.md).
 
-**Next:** rerun the study with the frozen Semester-1 detector setup (`YOLO11l @ 800px`) on the university lab GPUs: FedAvg 50+ rounds, local baselines, robustness (Krum / median vs. sign-flip, label-flip, label-noise), Non-IID degree (`--mix 0 / 0.5 / 1`, weighted vs. unweighted FedAvg), and network scenarios plus model-update compression.
+**Next (code ready, defaults in `src/federated/pyproject.toml`, Colab check in [`notebooks/12_federated_fedavg_yolo11l.ipynb`](notebooks/12_federated_fedavg_yolo11l.ipynb), lab setup in [`docker/README.md`](docker/README.md) §8):** rerun the study with the frozen Semester-1 detector setup (`YOLO11l @ 800px`, same training recipe as notebook 06) on the university lab GPUs: FedAvg 50+ rounds, local baselines, robustness (Krum / median vs. sign-flip, label-flip, label-noise), Non-IID degree (`--mix 0 / 0.5 / 1`, weighted vs. unweighted FedAvg), and network scenarios plus model-update compression (`compression = fp16 | int8`).
 
 ---
 
@@ -249,6 +249,7 @@ fed-traffic-vision/
 ├── experiments/security/                        # Robustness experiment configs (TOML)
 ├── results/                                     # FL results: FedAvg 50 rounds, network scenarios, test-set eval
 ├── notebooks/
+│   ├── 12_federated_fedavg_yolo11l.ipynb        # Semester 2: FedAvg with the final YOLO11l @ 800px setup (Colab check before the lab runs)
 │   ├── 11_local_baseline_yolo11n.ipynb          # Semester 2: local-only baselines (each client trains alone)
 │   ├── 10_federated_fedavg_flower_yolo11n.ipynb # Semester 2: FedAvg with Flower, 4 clients, 50 rounds (77.33% mAP@50)
 │   ├── 09_label_audit_motorcycle.ipynb          # Label audit: model vs. labels on motorcycle training images (report only)

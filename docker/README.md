@@ -141,3 +141,29 @@ Büyük veri klasörünü OneDrive eşitleme dizini dışında tutun. Eşitleme/
 ### Codex `.git` klasörüne yazamıyor
 
 Bazı çalışma alanlarında `.git` metadata klasörü Codex için salt okunur olabilir. Bu durumda dosyalar düzenlenebilir olsa bile branch değiştirme, merge, commit veya push gibi Git metadata yazımları başarısız olabilir. `.git` izinlerini aşmaya çalışmayın; Git işlemi gerekiyorsa yetkili bir yerel PowerShell oturumunda yürütün. Bu proje yönergesinde commit, push, merge ve branch değiştirme yapılmaz.
+
+## 8. Lab bilgisayarında YOLO11l (çok GPU'lu makine)
+
+Varsayılan model artık `YOLO11l`, 800 px (dondurulan merkezi model 06 ile aynı tarif; `src/federated/pyproject.toml`).
+4 GB'lık laptop GPU'su buna yetmez; YOLO11n ön denemesini tekrarlamak için `--run-config 'base-weights="yolo11n.pt" imgsz=640 batch=16'` verin.
+
+Her istemciye ayrı GPU vermek için proje kökündeki `.env` dosyasına ekleyin (örnek: 4 GPU'lu makine):
+
+```dotenv
+DATA_DIR=/veri/unified_traffic_dataset_v6
+SERVER_GPU=0
+UA_DETRAC_GPU=0
+MIO_TCD_GPU=1
+COCO2017_GPU=2
+VISDRONE2019_GPU=3
+CLIENT_MEM_LIMIT=16g
+CLIENT_SHM=8gb
+SERVER_MEM_LIMIT=16g
+```
+
+Aynı GPU'yu kullanan istemciler sırayla eğitir (GPU başına bir kilit dosyası), farklı GPU'dakiler aynı anda eğitir.
+Tek GPU'lu makinede bu değişkenleri vermeyin; hepsi GPU 0'ı sırayla kullanır. GPU belleği 20 GB'tan azsa `batch=8` verin.
+
+İletişim maliyeti deneyleri için güncelleme sıkıştırma: `--run-config 'compression="int8"'` (veya `fp16`).
+YOLO11l güncellemesi FP32'de yaklaşık 100 MB, fp16'da yarısı, int8'de yaklaşık dörtte biridir; `rounds.csv` içindeki
+`comm_mb_round` gerçek gönderilen boyutu gösterir.

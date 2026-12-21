@@ -36,6 +36,7 @@ from fedtraffic.task import (
     arrays_nbytes,
     arrays_to_model,
     build_model,
+    decompress_update,
     default_device,
     evaluate,
     gpu_lock,
@@ -108,6 +109,33 @@ def make_strategy(rc, min_nodes: int, run_dir: Path, offset: int) -> FedAvg:
         return FedTrimmedAvg(**common, beta=float(rc.get("trim-beta", 0.2)))
     raise ValueError(f"unknown strategy '{name}'")
 
+def add_decompression(strategy: FedAvg, stats: dict) -> FedAvg:
+    """Make any strategy accept compressed client updates (run-config `compression`).
+
+    Remembers the global model sent each round, turns every reply back into FP32 weights
+    before the strategy (FedAvg, Krum, Median, ...) sees it, and records the real upload size.
+    """
+    configure_train, aggregate_train = strategy.configure_train, strategy.aggregate_train
+
+    def configure(server_round, arrays, config, grid):
+        stats["global"] = arrays.to_torch_state_dict()
+        return configure_train(server_round, arrays, config, grid)
+
+    def aggregate(server_round, replies):
+        replies = list(replies)
+        upload = 0.0
+        for m in replies:
+            if m.has_error():
+                continue
+            upload += float(m.content["metrics"].get("upload-bytes", 0.0))
+            m.content["arrays"] = decompress_update(stats["global"], m.content["arrays"])
+        stats["upload_mb"] = upload / 1e6
+        return aggregate_train(server_round, replies)
+
+    strategy.configure_train, strategy.aggregate_train = configure, aggregate
+    return strategy
+
+
 CSV_FIELDS = [
     "round", "map50", "map50_95", "precision", "recall",
     "round_seconds", "elapsed_seconds", "model_mb", "comm_mb_round", "comm_mb_total",
@@ -131,6 +159,7 @@ def main(grid: Grid, context: Context) -> None:
     csv_path = run_dir / "rounds.csv"
     latest_path = run_dir / "latest.pt"  # global model after the last finished round
     clock = {"start": time.time(), "last": time.time(), "comm_total": 0.0, "elapsed0": 0.0}
+    comp_stats: dict = {}
 
     # Resume after a Colab disconnect: continue from latest.pt instead of round 0.
     offset = 0
@@ -160,7 +189,8 @@ def main(grid: Grid, context: Context) -> None:
     model_mb = arrays_nbytes(initial) / 1e6
     print(f"[server] model size {model_mb:.2f} MB, rounds {offset + 1}..{num_rounds}, "
           f"{min_nodes} clients, strategy={rc.get('strategy', 'fedavg')}, "
-          f"attack={rc.get('attack', 'none')} on [{rc.get('attack-clients', '')}]", flush=True)
+          f"attack={rc.get('attack', 'none')} on [{rc.get('attack-clients', '')}], "
+          f"compression={rc.get('compression', 'none')}", flush=True)
 
     def central_evaluate(server_round: int, arrays: ArrayRecord) -> MetricRecord | None:
         if server_round == 0 and offset > 0:
@@ -168,8 +198,9 @@ def main(grid: Grid, context: Context) -> None:
         server_round += offset
         now = time.time()
         round_seconds = now - clock["last"] if server_round > 0 else 0.0
-        # Each round: global model down to every client + trained model back up.
-        comm_round = 2 * min_nodes * model_mb if server_round > 0 else 0.0
+        # Each round: FP32 global model down to every client + (possibly compressed) updates back up.
+        upload_mb = comp_stats.pop("upload_mb", None) or min_nodes * model_mb
+        comm_round = min_nodes * model_mb + upload_mb if server_round > 0 else 0.0
         clock["comm_total"] += comm_round
 
         with gpu_lock(lock_file):
@@ -194,7 +225,7 @@ def main(grid: Grid, context: Context) -> None:
         clock["last"] = time.time()  # evaluation time is not counted as round time
         return MetricRecord(m)
 
-    strategy = make_strategy(rc, min_nodes, run_dir, offset)
+    strategy = add_decompression(make_strategy(rc, min_nodes, run_dir, offset), comp_stats)
     result = strategy.start(
         grid=grid,
         initial_arrays=initial,

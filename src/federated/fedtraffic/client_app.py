@@ -1,4 +1,4 @@
-"""ClientApp: one traffic-camera client trains YOLO11n on its own data.
+"""ClientApp: one traffic-camera client trains the YOLO detector on its own data.
 
 Each SuperNode is started with its data in --node-config, for example:
     --node-config 'client-id="ua_detrac" data-config="/data/clients/ua_detrac.yaml"'
@@ -18,17 +18,20 @@ import time
 from pathlib import Path
 
 import yaml
-from flwr.app import ArrayRecord, Context, Message, MetricRecord, RecordDict
+from flwr.app import Context, Message, MetricRecord, RecordDict
 from flwr.clientapp import ClientApp
 
 from fedtraffic.task import (
+    arrays_nbytes,
     arrays_to_model,
+    compress_update,
     count_images,
     default_device,
     gpu_lock,
     model_to_arrays,
     poison_update,
     round_lr,
+    train_aug_args,
     train_local,
 )
 
@@ -82,21 +85,26 @@ def train(msg: Message, context: Context) -> Message:
             project=str(out_dir),
             name=client_id,
             seed=int(rc["seed"]) + server_round,
+            aug=train_aug_args(rc),
         )
         train_seconds = time.time() - t0
     print(f"[{client_id}] round {server_round} done in {train_seconds:.0f}s", flush=True)
 
-    arrays = model_to_arrays(trained)
+    global_sd = msg.content["arrays"].to_torch_state_dict()
+    trained_sd = model_to_arrays(trained).to_torch_state_dict()
     if attack in ("sign-flip", "noise"):
-        arrays = ArrayRecord(poison_update(
-            msg.content["arrays"].to_torch_state_dict(), arrays.to_torch_state_dict(),
-            attack, float(rc.get("attack-scale", 4.0)), seed=int(rc["seed"]) + server_round))
+        trained_sd = poison_update(global_sd, trained_sd, attack, float(rc.get("attack-scale", 4.0)),
+                                   seed=int(rc["seed"]) + server_round)
+    # Optional smaller upload (communication experiments); the server decompresses it.
+    arrays = compress_update(global_sd, trained_sd, str(rc.get("compression", "none")))
+    upload_bytes = arrays_nbytes(arrays)
 
     metrics = MetricRecord({
         "num-examples": num_examples,     # FedAvg weight
         "unit-weight": 1.0,               # equal weight for strategy=fedavg-unweighted
         "attacker": 1.0 if attack != "none" else 0.0,  # ground truth for the Krum selection log
         "train-seconds": train_seconds,
+        "upload-bytes": float(upload_bytes),
     })
     content = RecordDict({"arrays": arrays, "metrics": metrics})
     return Message(content=content, reply_to=msg)

@@ -1,7 +1,7 @@
 """Shared helpers for the Fed-Traffic-Vision Flower app.
 
-Both the ServerApp and the ClientApp build the YOLO11n model with exactly the same
-function (`build_model`). This matters: when a COCO model is adapted to our 4 classes,
+Both the ServerApp and the ClientApp build the YOLO model (YOLO11l by default, set by
+run-config `base-weights`) with exactly the same function (`build_model`). This matters: when a COCO model is adapted to our 4 classes,
 Ultralytics rebuilds part of the detection head, so a model created in any other way
 would not accept the aggregated weights.
 
@@ -29,8 +29,8 @@ _CACHE_DIR = Path(os.environ.get("FEDTRAFFIC_CACHE", Path.home() / ".cache" / "f
 
 
 # --------------------------------------------------------------------------- model
-def build_model(base_weights: str = "yolo11n.pt") -> torch.nn.Module:
-    """Return a YOLO11n DetectionModel with 4 classes, initialised from COCO weights."""
+def build_model(base_weights: str = "yolo11l.pt") -> torch.nn.Module:
+    """Return a 4-class YOLO DetectionModel (scale from the file name), initialised from COCO weights."""
     from ultralytics import YOLO
     from ultralytics.nn.tasks import DetectionModel
 
@@ -40,7 +40,7 @@ def build_model(base_weights: str = "yolo11n.pt") -> torch.nn.Module:
         weights_path = _CACHE_DIR / weights_path.name  # downloaded once, then reused
     source = YOLO(str(weights_path)).model
 
-    cfg = Path(base_weights).with_suffix(".yaml").name  # yolo11n.pt -> yolo11n.yaml
+    cfg = Path(base_weights).with_suffix(".yaml").name  # yolo11l.pt -> yolo11l.yaml
     model = DetectionModel(cfg, nc=NUM_CLASSES, verbose=False)
     # Names must be set BEFORE load(): Ultralytics then copies the COCO classifier rows of
     # car/motorcycle/bus/truck into our 4-class head ("cls_remap"), exactly as in the
@@ -69,6 +69,60 @@ def arrays_nbytes(arrays: ArrayRecord) -> int:
     return int(sum(np.asarray(a.numpy()).nbytes for a in arrays.values()))
 
 
+# --------------------------------------------------------------------------- compression
+COMPRESSION_MODES = ("none", "fp16", "int8")
+_SCALE_SUFFIX = "::int8_scale"
+
+
+def compress_update(global_sd: dict[str, torch.Tensor], trained_sd: dict[str, torch.Tensor],
+                    mode: str) -> ArrayRecord:
+    """Client -> server update in a smaller format (communication-cost experiments).
+
+    none : FP32 weights (default)
+    fp16 : weights in FP16 (half the bytes)
+    int8 : update (trained - global) quantized to int8 per tensor, symmetric, with one FP32
+           scale per tensor (about a quarter of the bytes). The server adds it back to the
+           global model it sent (decompress_update).
+    Integer buffers are always sent unchanged.
+    """
+    if mode not in COMPRESSION_MODES:
+        raise ValueError(f"unknown compression '{mode}', use one of {COMPRESSION_MODES}")
+    if mode == "none":
+        return ArrayRecord({k: v.detach().cpu() for k, v in trained_sd.items()})
+    out: dict[str, torch.Tensor] = {}
+    for k, w in trained_sd.items():
+        w = w.detach().cpu()
+        if not w.is_floating_point():
+            out[k] = w
+        elif mode == "fp16":
+            out[k] = w.half()
+        else:
+            delta = w.float() - global_sd[k].detach().cpu().float()
+            scale = float(delta.abs().max()) / 127.0
+            if scale == 0.0:
+                scale = 1.0
+            out[k] = torch.clamp(torch.round(delta / scale), -127, 127).to(torch.int8)
+            out[k + _SCALE_SUFFIX] = torch.tensor([scale], dtype=torch.float32)
+    return ArrayRecord(out)
+
+
+def decompress_update(global_sd: dict[str, torch.Tensor], received: ArrayRecord) -> ArrayRecord:
+    """Server side: turn a (possibly compressed) client update back into FP32 weights."""
+    sd = received.to_torch_state_dict()
+    if not any(k.endswith(_SCALE_SUFFIX) for k in sd) and not any(v.dtype == torch.float16 for v in sd.values()):
+        return received  # uncompressed
+    out: dict[str, torch.Tensor] = {}
+    for k, ref in global_sd.items():
+        v = sd[k]
+        if k + _SCALE_SUFFIX in sd:
+            out[k] = ref.detach().cpu().float() + v.float() * float(sd[k + _SCALE_SUFFIX][0])
+        elif v.is_floating_point():
+            out[k] = v.float()
+        else:
+            out[k] = v
+    return ArrayRecord(out)
+
+
 def save_checkpoint(model: torch.nn.Module, path: Path) -> Path:
     """Write the model in the checkpoint format Ultralytics' YOLO(...) can load."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -79,7 +133,7 @@ def save_checkpoint(model: torch.nn.Module, path: Path) -> Path:
 # --------------------------------------------------------------------------- GPU lock
 @contextlib.contextmanager
 def gpu_lock(lock_file: str | None):
-    """Let only one process use the GPU at a time (4 GB laptop GPU).
+    """Let only one process use a GPU at a time (several clients sharing one GPU).
 
     Every client and the server's evaluation use the same lock file
     (GPU_LOCK_FILE, a shared Docker named volume / a /tmp file in Colab).
@@ -138,6 +192,16 @@ def poison_update(global_sd: dict[str, torch.Tensor], trained_sd: dict[str, torc
     return out
 
 
+# run-config key -> Ultralytics train argument. Defaults in pyproject.toml follow the frozen
+# centralized YOLO11l model (notebook 06), so FL and centralized training use the same recipe.
+AUG_KEYS = {"cls": "cls", "box": "box", "mosaic": "mosaic", "mixup": "mixup",
+            "copy-paste": "copy_paste", "scale": "scale", "hsv-v": "hsv_v"}
+
+
+def train_aug_args(rc) -> dict:
+    return {arg: float(rc[key]) for key, arg in AUG_KEYS.items() if key in rc}
+
+
 def count_images(list_file: str | Path) -> int:
     with open(list_file, encoding="utf-8") as f:
         return sum(1 for line in f if line.strip())
@@ -158,6 +222,7 @@ def train_local(
     project: str,
     name: str,
     seed: int,
+    aug: dict | None = None,
 ) -> torch.nn.Module:
     """Train `model` on one client's data with Ultralytics and return the trained FP32 model."""
     from ultralytics import YOLO
@@ -187,6 +252,7 @@ def train_local(
             seed=seed,
             deterministic=False,
             verbose=False,
+            **(aug or {}),        # loss gains / augmentation of the centralized recipe (train_aug_args)
         )
         trainer = yolo.trainer
         trained = trainer.ema.ema if getattr(trainer, "ema", None) else trainer.model  # FP32 in memory

@@ -1,3 +1,10 @@
+# One SuperLink (server) + 4 SuperNodes (clients). GPU and memory per container come from
+# .env (defaults = one shared laptop GPU, 4 GB RAM per container):
+#   SERVER_GPU, UA_DETRAC_GPU, MIO_TCD_GPU, COCO2017_GPU, VISDRONE2019_GPU   CUDA index (default 0)
+#   SERVER_MEM_LIMIT, CLIENT_MEM_LIMIT (default 4g), CLIENT_SHM (default 2gb)
+# Clients on the same GPU take turns (one lock file per GPU); clients on different GPUs
+# train at the same time. Example for a 4-GPU lab machine: UA_DETRAC_GPU=0 MIO_TCD_GPU=1
+# COCO2017_GPU=2 VISDRONE2019_GPU=3 CLIENT_MEM_LIMIT=16g CLIENT_SHM=8gb
 services:
   server:
     build: .
@@ -14,7 +21,8 @@ services:
     environment:
       PYTHONUNBUFFERED: "1"
       DATA_DIR: /data
-      GPU_LOCK_FILE: /locks/gpu.lock
+      DEVICE: "${SERVER_GPU:-0}"
+      GPU_LOCK_FILE: /locks/gpu-${SERVER_GPU:-0}.lock
     volumes:
       - type: bind
         source: ${DATA_DIR:-./data}
@@ -24,13 +32,13 @@ services:
         source: ${RUNS_DIR:-./runs}
         target: /runs
       - locks:/locks
-    mem_limit: 4g
+    mem_limit: ${SERVER_MEM_LIMIT:-4g}
     deploy:
       resources:
         reservations:
           devices:
             - driver: nvidia
-              device_ids: ["0"]
+              count: all
               capabilities: [gpu]
     healthcheck:
       test:
@@ -59,9 +67,9 @@ services:
       - client-id="ua_detrac" data-config="/data/clients/ua_detrac.yaml"
     environment:
       CLIENT_ID: ua_detrac
-      GPU_LOCK_FILE: /locks/gpu.lock
+      GPU_LOCK_FILE: /locks/gpu-${UA_DETRAC_GPU:-0}.lock
       DATA_DIR: /data
-      DEVICE: "0"
+      DEVICE: "${UA_DETRAC_GPU:-0}"
       PYTHONUNBUFFERED: "1"
     depends_on:
       server:
@@ -75,8 +83,8 @@ services:
         source: ${RUNS_DIR:-./runs}
         target: /runs
       - locks:/locks
-    mem_limit: 4g
-    shm_size: 2gb
+    mem_limit: ${CLIENT_MEM_LIMIT:-4g}
+    shm_size: ${CLIENT_SHM:-2gb}
     cap_add:
       - NET_ADMIN
     deploy:
@@ -84,7 +92,7 @@ services:
         reservations:
           devices:
             - driver: nvidia
-              device_ids: ["0"]
+              count: all
               capabilities: [gpu]
     networks:
       - fl-network
@@ -102,9 +110,9 @@ services:
       - client-id="mio_tcd" data-config="/data/clients/mio_tcd.yaml"
     environment:
       CLIENT_ID: mio_tcd
-      GPU_LOCK_FILE: /locks/gpu.lock
+      GPU_LOCK_FILE: /locks/gpu-${MIO_TCD_GPU:-0}.lock
       DATA_DIR: /data
-      DEVICE: "0"
+      DEVICE: "${MIO_TCD_GPU:-0}"
       PYTHONUNBUFFERED: "1"
 
   coco2017:
@@ -120,9 +128,9 @@ services:
       - client-id="coco2017" data-config="/data/clients/coco2017.yaml"
     environment:
       CLIENT_ID: coco2017
-      GPU_LOCK_FILE: /locks/gpu.lock
+      GPU_LOCK_FILE: /locks/gpu-${COCO2017_GPU:-0}.lock
       DATA_DIR: /data
-      DEVICE: "0"
+      DEVICE: "${COCO2017_GPU:-0}"
       PYTHONUNBUFFERED: "1"
 
   visdrone2019:
@@ -138,9 +146,9 @@ services:
       - client-id="visdrone2019" data-config="/data/clients/visdrone2019.yaml"
     environment:
       CLIENT_ID: visdrone2019
-      GPU_LOCK_FILE: /locks/gpu.lock
+      GPU_LOCK_FILE: /locks/gpu-${VISDRONE2019_GPU:-0}.lock
       DATA_DIR: /data
-      DEVICE: "0"
+      DEVICE: "${VISDRONE2019_GPU:-0}"
       PYTHONUNBUFFERED: "1"
 
 volumes:
