@@ -190,7 +190,7 @@ Raw camera images remain local on each client; only model parameter updates are 
 
 Network experiments (7 `tc netem` scenarios) are in [`results/network/`](results/network/); security experiment configs (9 runs, 5 clients, 1 malicious) are in [`experiments/security/`](experiments/security/README.md).
 
-**Next (code ready, defaults in `src/federated/pyproject.toml`, Colab check in [`notebooks/12_federated_fedavg_yolo11l.ipynb`](notebooks/12_federated_fedavg_yolo11l.ipynb), lab setup in [`docker/README.md`](docker/README.md) §8):** rerun the study with the frozen Semester-1 detector setup (`YOLO11l @ 800px`, same training recipe as notebook 06) on the university lab GPUs: FedAvg 50+ rounds, local baselines, robustness (Krum / median vs. sign-flip, label-flip, label-noise), Non-IID degree (`--mix 0 / 0.5 / 1`, weighted vs. unweighted FedAvg), and network scenarios plus model-update compression (`compression = fp16 | int8`).
+**Next (code ready, defaults in `src/federated/pyproject.toml`, Colab check in [`notebooks/12_federated_fedavg_yolo11l.ipynb`](notebooks/12_federated_fedavg_yolo11l.ipynb), lab setup in [`docker/README.md`](docker/README.md) §8, run-by-run plan in [`docs/fl_lab_plan.md`](docs/fl_lab_plan.md)):** rerun the study with the frozen Semester-1 detector setup (`YOLO11l @ 800px`, same training recipe as notebook 06) on the university lab GPUs: FedAvg 50+ rounds, local baselines, robustness (Krum / median vs. sign-flip, label-flip, label-noise), Non-IID degree (`--mix 0 / 0.5 / 1`, weighted vs. unweighted FedAvg), and network scenarios plus model-update compression (`compression = fp16 | int8`).
 
 ---
 
@@ -225,6 +225,7 @@ fed-traffic-vision/
 │   │   └── build_unified_dataset.py             # 4-source unified dataset orchestrator
 │   ├── federated/                               # Semester 2: Flower app `fedtraffic` (see pyproject.toml)
 │   │   ├── prepare_clients.py                   # Per-source client split, --mix (IID degree), split/corrupt clients
+│   │   ├── local_baseline.py                    # Local-only baselines (each client trains alone, same recipe)
 │   │   ├── fedtraffic/server_app.py             # Server: strategies (FedAvg, Krum, Median, ...), per-round eval, resume
 │   │   ├── fedtraffic/client_app.py             # Client: local YOLO training, attack/fault modes
 │   │   └── fedtraffic/task.py                   # Shared YOLO training/eval helpers, GPU lock
