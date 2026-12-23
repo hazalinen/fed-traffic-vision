@@ -38,7 +38,7 @@ Komutlar Linux kabuğu (bash) içindir. Windows'ta aynı komutlar PowerShell'de 
    docker compose exec -T server sh -c 'mkdir -p /root/.flwr && printf "[superlink]\ndefault = \"fedtraffic\"\n\n[superlink.fedtraffic]\naddress = \"127.0.0.1:8000\"\ninsecure = true\n" > /root/.flwr/config.toml'
    ```
 
-5. Önce 2 turluk deneme (hata var mı): `num-server-rounds=2 run-name="smoke"`.
+5. Önce 2 turluk deneme (hata var mı): `FL experiments/fedavg/smoke.toml`.
 
 Aşağıda `FL` kısaltması şu komut demektir:
 
@@ -47,24 +47,27 @@ FL() { docker compose exec server flwr run src/federated fedtraffic --stream --r
 ```
 
 Bir çalıştırma yarıda kalırsa aynı komutu `resume=true` ekleyerek tekrar verin, kaldığı turdan devam eder.
-50 tur bittiğinde grafik hâlâ yükseliyorsa `num-server-rounds=80 resume=true` ile uzatılabilir.
+60 tur bittiğinde grafik hâlâ yükseliyorsa `num-server-rounds=80 resume=true` ile uzatılabilir.
 
-## 1. Ana sonuç: FedAvg, 4 istemci, 50 tur, 3 tekrar
+## 1. Ana sonuç: FedAvg, 4 istemci, 60 tur, 3 tekrar
+
+60 tur × 1 yerel epoch = notebook 06'nın 60 epoch'u. Ayarlar `experiments/fedavg/` altındaki TOML dosyalarında:
 
 ```bash
-FL 'num-server-rounds=50 seed=42 run-name="fedavg_r50_s42"'
-FL 'num-server-rounds=50 seed=43 run-name="fedavg_r50_s43"'
-FL 'num-server-rounds=50 seed=44 run-name="fedavg_r50_s44"'
+FL experiments/fedavg/fedavg_r60_s42.toml
+FL experiments/fedavg/fedavg_r60_s43.toml
+FL experiments/fedavg/fedavg_r60_s44.toml
 ```
 
-Raporda ortalama ± standart sapma verilir. Diğer bütün deneyler `fedavg_r50_s42` ile karşılaştırılır.
+Yarıda kalırsa ilgili dosyada `resume = true` yapıp aynı komutu tekrar verin.
+Raporda ortalama ± standart sapma verilir. Diğer bütün deneyler `fedavg_r60_s42` ile karşılaştırılır.
 
 ## 2. Yerel baseline (FL yok, her istemci tek başına)
 
 Docker gerekmez, tek GPU yeter (`--epochs` = FL tur sayısı):
 
 ```bash
-python src/federated/local_baseline.py --data-root "$DATA_DIR" --out-dir runs/local --epochs 50 --device 0
+python src/federated/local_baseline.py --data-root "$DATA_DIR" --out-dir runs/local --epochs 60 --device 0
 ```
 
 ## 3. İstemci güvenilirliği (5 istemci, 1 saldırgan)

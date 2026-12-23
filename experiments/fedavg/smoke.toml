@@ -1,0 +1,5 @@
+# 2-round smoke test: does everything run? (4 clients, FedAvg, YOLO11l @ 800px)
+#   docker compose exec server flwr run src/federated fedtraffic --stream --run-config experiments/fedavg/smoke.toml
+num-server-rounds = 2
+run-name = "smoke"
+batch = 16                   # 8 on GPUs with < 20 GB

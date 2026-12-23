@@ -1,0 +1,6 @@
+[superlink]
+default = "fedtraffic"
+
+[superlink.fedtraffic]
+address = "127.0.0.1:8000"
+insecure = true

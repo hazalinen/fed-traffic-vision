@@ -1,0 +1,8 @@
+# Main FL result: FedAvg, 4 clients, 60 rounds x 1 local epoch (= the 60 epochs of notebook 06), seed 44.
+#   docker compose exec server flwr run src/federated fedtraffic --stream --run-config experiments/fedavg/fedavg_r60_s44.toml
+# Interrupted? Set resume = true and run the same command again: it continues from the last finished round.
+num-server-rounds = 60
+seed = 44
+run-name = "fedavg_r60_s44"
+resume = false
+batch = 16                   # 8 on GPUs with < 20 GB
