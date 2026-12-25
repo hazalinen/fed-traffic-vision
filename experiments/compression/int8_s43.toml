@@ -1,0 +1,7 @@
+# Repeat of experiments/compression/int8.toml with seed 43 (to measure run-to-run noise).
+num-server-rounds = 60
+seed = 43
+compression = "int8"
+run-name = "comp_int8_s43"
+resume = false
+batch = 16                   # 8 on GPUs with < 20 GB
