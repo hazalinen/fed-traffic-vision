@@ -74,23 +74,45 @@ COMPRESSION_MODES = ("none", "fp16", "int8")
 _SCALE_SUFFIX = "::int8_scale"
 
 
+# Selective layer transfer: which YOLO11 layers (model.<i>...) a client sends back.
+# YOLO11: layers 0-10 = backbone, 11-22 = neck, 23 = Detect head. Layers that are not sent
+# are also frozen during local training, so they keep the global (COCO-pretrained) values.
+TRANSFER_MODES = {"all": 0, "neck-head": 11, "head": 23}
+
+
+def transfer_start(mode: str) -> int:
+    """Index of the first layer that is trained and sent (= Ultralytics `freeze` count)."""
+    if mode not in TRANSFER_MODES:
+        raise ValueError(f"unknown transfer-layers '{mode}', use one of {tuple(TRANSFER_MODES)}")
+    return TRANSFER_MODES[mode]
+
+
+def _layer_index(key: str) -> int:
+    parts = key.split(".")
+    return int(parts[1]) if len(parts) > 1 and parts[0] == "model" and parts[1].isdigit() else 0
+
+
 def compress_update(global_sd: dict[str, torch.Tensor], trained_sd: dict[str, torch.Tensor],
-                    mode: str) -> ArrayRecord:
+                    mode: str, transfer: str = "all") -> ArrayRecord:
     """Client -> server update in a smaller format (communication-cost experiments).
 
-    none : FP32 weights (default)
-    fp16 : weights in FP16 (half the bytes)
-    int8 : update (trained - global) quantized to int8 per tensor, symmetric, with one FP32
-           scale per tensor (about a quarter of the bytes). The server adds it back to the
-           global model it sent (decompress_update).
+    mode (precision of what is sent):
+      none : FP32 weights (default)
+      fp16 : weights in FP16 (half the bytes)
+      int8 : update (trained - global) quantized to int8 per tensor, symmetric, with one FP32
+             scale per tensor (about a quarter of the bytes). The server adds it back to the
+             global model it sent (decompress_update).
+    transfer (which layers are sent, see TRANSFER_MODES): "all" (default), "neck-head", "head".
     Integer buffers are always sent unchanged.
     """
     if mode not in COMPRESSION_MODES:
         raise ValueError(f"unknown compression '{mode}', use one of {COMPRESSION_MODES}")
+    start = transfer_start(transfer)
+    sent = {k: v for k, v in trained_sd.items() if _layer_index(k) >= start}
     if mode == "none":
-        return ArrayRecord({k: v.detach().cpu() for k, v in trained_sd.items()})
+        return ArrayRecord({k: v.detach().cpu() for k, v in sent.items()})
     out: dict[str, torch.Tensor] = {}
-    for k, w in trained_sd.items():
+    for k, w in sent.items():
         w = w.detach().cpu()
         if not w.is_floating_point():
             out[k] = w
@@ -107,12 +129,19 @@ def compress_update(global_sd: dict[str, torch.Tensor], trained_sd: dict[str, to
 
 
 def decompress_update(global_sd: dict[str, torch.Tensor], received: ArrayRecord) -> ArrayRecord:
-    """Server side: turn a (possibly compressed) client update back into FP32 weights."""
+    """Server side: turn a (possibly compressed or partial) client update back into full FP32 weights.
+
+    Layers the client did not send (selective layer transfer) keep the global values.
+    """
     sd = received.to_torch_state_dict()
-    if not any(k.endswith(_SCALE_SUFFIX) for k in sd) and not any(v.dtype == torch.float16 for v in sd.values()):
-        return received  # uncompressed
+    if (sd.keys() == global_sd.keys() and not any(k.endswith(_SCALE_SUFFIX) for k in sd)
+            and not any(v.dtype == torch.float16 for v in sd.values())):
+        return received  # full, uncompressed
     out: dict[str, torch.Tensor] = {}
     for k, ref in global_sd.items():
+        if k not in sd:
+            out[k] = ref.detach().cpu()
+            continue
         v = sd[k]
         if k + _SCALE_SUFFIX in sd:
             out[k] = ref.detach().cpu().float() + v.float() * float(sd[k + _SCALE_SUFFIX][0])
@@ -223,6 +252,7 @@ def train_local(
     name: str,
     seed: int,
     aug: dict | None = None,
+    freeze: int = 0,
 ) -> torch.nn.Module:
     """Train `model` on one client's data with Ultralytics and return the trained FP32 model."""
     from ultralytics import YOLO
@@ -252,6 +282,7 @@ def train_local(
             seed=seed,
             deterministic=False,
             verbose=False,
+            **({"freeze": freeze} if freeze else {}),  # selective layer transfer: untrained, unsent layers
             **(aug or {}),        # loss gains / augmentation of the centralized recipe (train_aug_args)
         )
         trainer = yolo.trainer

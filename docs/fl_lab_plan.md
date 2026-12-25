@@ -114,8 +114,22 @@ FL experiments/compression/fp16.toml
 FL experiments/compression/int8.toml
 ```
 
-`rounds.csv` içindeki `comm_mb_round` her turda gerçekten gönderilen MB'tır (YOLO11l: FP32 ~100 MB, fp16 ~50 MB, int8 ~25 MB yükleme).
-Doğruluk kaybı son turdaki mAP ile ölçülür.
+**Seçici katman gönderimi (60 tur).** İstemciler yalnızca neck ve Detect katmanlarını (11–23) eğitip gönderir,
+backbone (0–10) COCO ağırlıklarında sabit kalır; yükleme yaklaşık yarıya iner:
+
+```bash
+FL experiments/compression/neck_head.toml
+```
+
+`rounds.csv` içindeki `comm_mb_round` her turda gerçekten gönderilen MB'tır (YOLO11l yükleme: FP32 ~100 MB, fp16 ~50 MB,
+int8 ~25 MB, neck-head ~50 MB). Doğruluk kaybı son turdaki mAP ile ölçülür.
+
+**Bağlantısı kopan istemci (60 tur).** Her istemci her turda %30 olasılıkla tura katılamaz; sunucu cevap verenlerin
+ortalamasını alır. `rounds.csv` içindeki `clients` sütunu o turda kaç istemcinin katıldığını gösterir. Docker gerekmez:
+
+```bash
+FL experiments/network/dropout_p30.toml
+```
 
 **Ağ senaryoları.** Doğruluk değil tur süresi ve iletişim maliyeti ölçülür; bu yüzden 3–5 tur yeter (her tur aynı
 işi yapar, süre turdan tura değişmez). Senaryolar: `baseline`, `delay100`, `delay300`, `rate20`, `rate5`, `lossy`,

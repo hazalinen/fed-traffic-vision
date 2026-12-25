@@ -123,13 +123,15 @@ def add_decompression(strategy: FedAvg, stats: dict) -> FedAvg:
 
     def aggregate(server_round, replies):
         replies = list(replies)
-        upload = 0.0
+        upload, ok = 0.0, 0
         for m in replies:
             if m.has_error():
                 continue
+            ok += 1
             upload += float(m.content["metrics"].get("upload-bytes", 0.0))
             m.content["arrays"] = decompress_update(stats["global"], m.content["arrays"])
         stats["upload_mb"] = upload / 1e6
+        stats["clients"] = ok
         return aggregate_train(server_round, replies)
 
     strategy.configure_train, strategy.aggregate_train = configure, aggregate
@@ -138,7 +140,7 @@ def add_decompression(strategy: FedAvg, stats: dict) -> FedAvg:
 
 CSV_FIELDS = [
     "round", "map50", "map50_95", "precision", "recall",
-    "round_seconds", "elapsed_seconds", "model_mb", "comm_mb_round", "comm_mb_total",
+    "round_seconds", "elapsed_seconds", "model_mb", "comm_mb_round", "comm_mb_total", "clients",
 ]
 
 
@@ -190,7 +192,8 @@ def main(grid: Grid, context: Context) -> None:
     print(f"[server] model size {model_mb:.2f} MB, rounds {offset + 1}..{num_rounds}, "
           f"{min_nodes} clients, strategy={rc.get('strategy', 'fedavg')}, "
           f"attack={rc.get('attack', 'none')} on [{rc.get('attack-clients', '')}], "
-          f"compression={rc.get('compression', 'none')}", flush=True)
+          f"compression={rc.get('compression', 'none')}, transfer={rc.get('transfer-layers', 'all')}, "
+          f"dropout={rc.get('drop-prob', 0.0)} on [{rc.get('drop-clients', '')}]", flush=True)
 
     def central_evaluate(server_round: int, arrays: ArrayRecord) -> MetricRecord | None:
         if server_round == 0 and offset > 0:
@@ -199,7 +202,8 @@ def main(grid: Grid, context: Context) -> None:
         now = time.time()
         round_seconds = now - clock["last"] if server_round > 0 else 0.0
         # Each round: FP32 global model down to every client + (possibly compressed) updates back up.
-        upload_mb = comp_stats.pop("upload_mb", None) or min_nodes * model_mb
+        upload_mb = comp_stats.pop("upload_mb") if "upload_mb" in comp_stats else min_nodes * model_mb
+        clients = comp_stats.pop("clients", 0 if server_round == 0 else min_nodes)
         comm_round = min_nodes * model_mb + upload_mb if server_round > 0 else 0.0
         clock["comm_total"] += comm_round
 
@@ -215,6 +219,7 @@ def main(grid: Grid, context: Context) -> None:
             "model_mb": round(model_mb, 2),
             "comm_mb_round": round(comm_round, 2),
             "comm_mb_total": round(clock["comm_total"], 2),
+            "clients": clients,   # clients whose update was used (fewer = dropouts)
         }
         with open(csv_path, "a", newline="", encoding="utf-8") as f:
             csv.DictWriter(f, fieldnames=CSV_FIELDS).writerow(row)

@@ -1,0 +1,11 @@
+# Unreliable connections: every client misses each round with probability 0.3 (simulated lost
+# connection); the server averages the clients that answered. rounds.csv column "clients" shows how many.
+# Use with strategy = fedavg (Krum needs at least 2*num-malicious+3 replies). Runs in Colab too (no Docker needed).
+# Baseline (no dropout) = the main run experiments/fedavg/fedavg_r60_s42.toml
+num-server-rounds = 60
+seed = 42
+drop-clients = "all"
+drop-prob = 0.3
+run-name = "dropout_p30"
+resume = false
+batch = 16                   # 8 on GPUs with < 20 GB

@@ -9,11 +9,16 @@ according to `attack`:
   label-flip / label-noise  train on a poisoned copy of their data
                             (<client>_<attack>.yaml, made by prepare_clients.py --corrupt-clients)
   sign-flip / noise         train honestly, then send a manipulated / corrupted update
+
+Unreliable connections: clients listed in `drop-clients` ("all" = every client) miss a round
+with probability `drop-prob` (the reply is an error, the server averages the others).
+Selective layer transfer: `transfer-layers` = all | neck-head | head (see task.TRANSFER_MODES).
 """
 
 from __future__ import annotations
 
 import os
+import random
 import time
 from pathlib import Path
 
@@ -31,6 +36,7 @@ from fedtraffic.task import (
     model_to_arrays,
     poison_update,
     round_lr,
+    transfer_start,
     train_aug_args,
     train_local,
 )
@@ -63,6 +69,15 @@ def train(msg: Message, context: Context) -> Message:
     elif attack not in ("none", "sign-flip", "noise"):
         raise ValueError(f"unknown attack '{attack}'")
 
+    # Simulated dropout (unreliable connection): the client does not take part in this round.
+    droppers = {c.strip() for c in str(rc.get("drop-clients", "")).split(",") if c.strip()}
+    drop_prob = float(rc.get("drop-prob", 0.0))
+    if drop_prob > 0 and (client_id in droppers or "all" in droppers):
+        if random.Random(f"{rc['seed']}-{client_id}-{server_round}").random() < drop_prob:
+            print(f"[{client_id}] round {server_round}: DROPPED (simulated lost connection)", flush=True)
+            raise ConnectionError(f"{client_id} dropped out of round {server_round} (simulated)")
+
+    transfer = str(rc.get("transfer-layers", "all"))
     lr = round_lr(server_round, int(rc["num-server-rounds"]), float(rc["lr0"]), float(rc["lrf"]))
     out_dir = Path(str(rc["out-dir"])) / str(rc["run-name"]) / "clients"
 
@@ -86,6 +101,7 @@ def train(msg: Message, context: Context) -> Message:
             name=client_id,
             seed=int(rc["seed"]) + server_round,
             aug=train_aug_args(rc),
+            freeze=transfer_start(transfer),
         )
         train_seconds = time.time() - t0
     print(f"[{client_id}] round {server_round} done in {train_seconds:.0f}s", flush=True)
@@ -96,7 +112,7 @@ def train(msg: Message, context: Context) -> Message:
         trained_sd = poison_update(global_sd, trained_sd, attack, float(rc.get("attack-scale", 4.0)),
                                    seed=int(rc["seed"]) + server_round)
     # Optional smaller upload (communication experiments); the server decompresses it.
-    arrays = compress_update(global_sd, trained_sd, str(rc.get("compression", "none")))
+    arrays = compress_update(global_sd, trained_sd, str(rc.get("compression", "none")), transfer)
     upload_bytes = arrays_nbytes(arrays)
 
     metrics = MetricRecord({

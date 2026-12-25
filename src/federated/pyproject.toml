@@ -51,6 +51,11 @@ scale = 0.6
 hsv-v = 0.5
 # Update compression for the communication experiments: none | fp16 | int8
 compression = "none"
+# Selective layer transfer: all | neck-head (backbone frozen, ~half the upload) | head (~6%)
+transfer-layers = "all"
+# Unreliable connections: these clients ("all" = every client) miss a round with this probability
+drop-clients = ""
+drop-prob = 0.0
 data-root = "/data"          # dataset root: /data in Docker, /content/unified_traffic_dataset_v6 in Colab
 out-dir = "/runs/fl"         # where metrics, logs and the final model are written
 run-name = "fedavg"          # sub-folder of out-dir for this experiment

@@ -1,0 +1,9 @@
+# Selective layer transfer: clients train and send only the neck + Detect head (layers 11-23);
+# the backbone (layers 0-10) stays frozen at the COCO-pretrained values. Upload ~half of the full model.
+# Baseline (all layers, FP32) = the main run experiments/fedavg/fedavg_r60_s42.toml
+num-server-rounds = 60
+seed = 42
+transfer-layers = "neck-head"
+run-name = "transfer_neck_head"
+resume = false
+batch = 16                   # 8 on GPUs with < 20 GB
