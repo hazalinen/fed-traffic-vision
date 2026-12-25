@@ -1,7 +1,7 @@
 # Security experiment: fedavg_clean
 # Run inside the server container:
 #   flwr run src/federated fedtraffic --stream --run-config experiments/security/fedavg_clean.toml
-num-server-rounds = 15
+num-server-rounds = 60
 min-nodes = 5
 run-name = "sec_fedavg_clean"
 strategy = "fedavg"

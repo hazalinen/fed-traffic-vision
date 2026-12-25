@@ -1,0 +1,8 @@
+# Update compression: fp16. Baseline without compression = the main run experiments/fedavg/fedavg_r60_s42.toml
+# Compare final mAP (accuracy loss) and comm_mb_round in rounds.csv (communication saved).
+num-server-rounds = 60
+seed = 42
+compression = "fp16"
+run-name = "comp_fp16"
+resume = false
+batch = 16                   # 8 on GPUs with < 20 GB

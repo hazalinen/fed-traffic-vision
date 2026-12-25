@@ -1,0 +1,8 @@
+# Non-IID: same split as the main run (--mix 0), but every client counts equally in the average
+# (FedAvg weights clients by their number of images).
+num-server-rounds = 60
+seed = 42
+strategy = "fedavg-unweighted"
+run-name = "noniid_mix0_unweighted"
+resume = false
+batch = 16                   # 8 on GPUs with < 20 GB

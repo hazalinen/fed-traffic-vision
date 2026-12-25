@@ -1,0 +1,7 @@
+# Non-IID degree: IID clients. Prepare data first with: prepare_clients.py --mix 1
+# Baseline (--mix 0, split by source) = the main run experiments/fedavg/fedavg_r60_s42.toml
+num-server-rounds = 60
+seed = 42
+run-name = "noniid_mix1"
+resume = false
+batch = 16                   # 8 on GPUs with < 20 GB

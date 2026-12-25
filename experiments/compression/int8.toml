@@ -1,0 +1,8 @@
+# Update compression: int8. Baseline without compression = the main run experiments/fedavg/fedavg_r60_s42.toml
+# Compare final mAP (accuracy loss) and comm_mb_round in rounds.csv (communication saved).
+num-server-rounds = 60
+seed = 42
+compression = "int8"
+run-name = "comp_int8"
+resume = false
+batch = 16                   # 8 on GPUs with < 20 GB

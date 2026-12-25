@@ -70,7 +70,7 @@ Docker gerekmez, tek GPU yeter (`--epochs` = FL tur sayısı):
 python src/federated/local_baseline.py --data-root "$DATA_DIR" --out-dir runs/local --epochs 60 --device 0
 ```
 
-## 3. İstemci güvenilirliği (5 istemci, 1 saldırgan)
+## 3. İstemci güvenilirliği (5 istemci, 1 saldırgan, 60 tur)
 
 MIO-TCD ikiye bölünür, `mio_tcd_b` saldırgan/hatalı istemcidir. Ayrıntılar: `experiments/security/README.md`.
 
@@ -91,33 +91,35 @@ for e in fedavg_clean fedavg_signflip multikrum_signflip median_signflip multikr
 done
 ```
 
-## 4. Non-IID derecesi
+## 4. Non-IID derecesi (60 tur)
 
-`--mix 0` = kaynağa göre bölme (1. deneyle aynı), `0.5` = yarı karışık, `1` = IID. Her biri için önce veriyi yeniden
-bölün (servisler kapalıyken), sonra çalıştırın. Hepsi aynı tur sayısıyla (ör. 20):
+`--mix 0` = kaynağa göre bölme, `0.5` = yarı karışık, `1` = IID. `--mix 0` ana sonuçla (`fedavg_r60_s42`) aynıdır,
+ayrıca çalıştırılmaz. Her `--mix` değeri için önce veriyi yeniden bölün (servisler kapalıyken), sonra çalıştırın:
 
 ```bash
-# her mix değeri için: docker compose down; prepare_clients.py --mix <değer>; docker compose up -d
-FL 'num-server-rounds=20 run-name="noniid_mix0"'      # --mix 0
-FL 'num-server-rounds=20 run-name="noniid_mix05"'     # --mix 0.5
-FL 'num-server-rounds=20 run-name="noniid_mix1"'      # --mix 1
-FL 'num-server-rounds=20 strategy="fedavg-unweighted" run-name="noniid_mix0_unweighted"'   # --mix 0
+# docker compose down; python src/federated/prepare_clients.py --data-root "$DATA_DIR" --mix <değer>; docker compose up -d
+FL experiments/noniid/mix05.toml            # --mix 0.5
+FL experiments/noniid/mix1.toml             # --mix 1
+FL experiments/noniid/mix0_unweighted.toml  # --mix 0 (ağırlıksız FedAvg)
 ```
+
+Bitince veriyi tekrar `--mix 0` ile bölün (diğer deneyler kaynağa göre bölmeyi kullanır).
 
 ## 5. Ağ koşulları ve sıkıştırma
 
-Doğruluk değil süre ve iletişim maliyeti ölçülür; 3–5 tur yeter. Senaryolar: `baseline`, `delay100`, `delay300`,
-`rate20`, `rate5`, `lossy`, `straggler` (`docker/experiments/net_experiments.ps1`, Windows PowerShell betiği).
-
-Sıkıştırma (her biri 20 tur, doğruluk kaybı da ölçülür):
+**Sıkıştırma (60 tur).** Sıkıştırmasız karşılaştırma = ana sonuç (`fedavg_r60_s42`), ayrıca çalıştırılmaz:
 
 ```bash
-FL 'num-server-rounds=20 compression="none" run-name="comp_none"'
-FL 'num-server-rounds=20 compression="fp16" run-name="comp_fp16"'
-FL 'num-server-rounds=20 compression="int8" run-name="comp_int8"'
+FL experiments/compression/fp16.toml
+FL experiments/compression/int8.toml
 ```
 
 `rounds.csv` içindeki `comm_mb_round` her turda gerçekten gönderilen MB'tır (YOLO11l: FP32 ~100 MB, fp16 ~50 MB, int8 ~25 MB yükleme).
+Doğruluk kaybı son turdaki mAP ile ölçülür.
+
+**Ağ senaryoları.** Doğruluk değil tur süresi ve iletişim maliyeti ölçülür; bu yüzden 3–5 tur yeter (her tur aynı
+işi yapar, süre turdan tura değişmez). Senaryolar: `baseline`, `delay100`, `delay300`, `rate20`, `rate5`, `lossy`,
+`straggler` (`docker/experiments/net_experiments.ps1`, Windows PowerShell betiği).
 
 ## Sonuç dosyaları
 

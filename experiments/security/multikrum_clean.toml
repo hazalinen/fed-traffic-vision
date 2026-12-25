@@ -1,7 +1,7 @@
 # Security experiment: multikrum_clean
 # Run inside the server container:
 #   flwr run src/federated fedtraffic --stream --run-config experiments/security/multikrum_clean.toml
-num-server-rounds = 15
+num-server-rounds = 60
 min-nodes = 5
 run-name = "sec_multikrum_clean"
 strategy = "multikrum"
