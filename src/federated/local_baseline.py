@@ -16,12 +16,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 from pathlib import Path
 
 CLIENTS = ["ua_detrac", "mio_tcd", "coco2017", "visdrone2019"]
 NAMES = {0: "car", 1: "motorcycle", 2: "bus", 3: "truck"}
 RECIPE = dict(optimizer="SGD", lr0=0.01, lrf=0.01, momentum=0.937, cos_lr=True, cls=0.8, box=7.5, mosaic=1.0,
-              mixup=0.15, copy_paste=0.25, scale=0.6, hsv_v=0.5, close_mosaic=10, patience=15, amp=True)
+              mixup=0.15, copy_paste=0.25, scale=0.6, hsv_v=0.5, close_mosaic=10, patience=0, amp=True)
+# patience=0: no early stopping. The global val set mixes all four sources, so a model trained on one
+# source scores best at epoch 1 (mostly COCO-pretrained knowledge) and early stopping would end the run
+# there. Every client trains the full number of epochs and the last epoch's model is the local model.
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -53,6 +57,14 @@ def main(argv: list[str] | None = None) -> None:
         data_yaml.write_text(f"train: {c}_train.txt\nval: ../images/val\nnc: 4\nnames: {NAMES}\n", encoding="utf-8")
 
         run = out / c
+        args_yaml = run / "args.yaml"
+        if args_yaml.exists() and "patience: 0" not in args_yaml.read_text():
+            old = run.with_name(f"{c}_earlystop")
+            print(f"[{c}] earlier run used early stopping, moving it to {old.name} and starting again")
+            if old.exists():
+                shutil.rmtree(old)
+            run.rename(old)
+            summary.pop(c, None)
         if (run / "DONE").exists():
             print(f"[{c}] already finished, skipping")
             continue
@@ -65,15 +77,19 @@ def main(argv: list[str] | None = None) -> None:
                 data=str(data_yaml), epochs=args.epochs, imgsz=args.imgsz, batch=args.batch, workers=args.workers,
                 device=args.device, seed=args.seed, project=str(out), name=c, exist_ok=True, plots=True, **RECIPE)
 
-        m = YOLO(str(run / "weights" / "best.pt")).val(
-            data=str(clients_dir / "global_val.yaml"), imgsz=args.imgsz, batch=args.batch, workers=args.workers,
-            device=args.device, plots=False, verbose=False)
-        summary[c] = {"mAP50": float(m.box.map50), "mAP50_95": float(m.box.map),
-                      "per_class_mAP50": {NAMES[int(k)]: float(m.box.ap50[i]) for i, k in enumerate(m.box.ap_class_index)}}
+        summary[c] = {}
+        for tag in ("last", "best"):  # last = the model after all epochs (the local model); best = best val epoch
+            m = YOLO(str(run / "weights" / f"{tag}.pt")).val(
+                data=str(clients_dir / "global_val.yaml"), imgsz=args.imgsz, batch=args.batch, workers=args.workers,
+                device=args.device, plots=False, verbose=False)
+            summary[c][tag] = {"mAP50": float(m.box.map50), "mAP50_95": float(m.box.map),
+                               "per_class_mAP50": {NAMES[int(k)]: float(m.box.ap50[i])
+                                                   for i, k in enumerate(m.box.ap_class_index)}}
         summary_path.parent.mkdir(parents=True, exist_ok=True)
         summary_path.write_text(json.dumps(summary, indent=2))
         (run / "DONE").write_text("ok")
-        print(f"[{c}] global val: mAP50 {summary[c]['mAP50']:.4f} | mAP50-95 {summary[c]['mAP50_95']:.4f}")
+        print(f"[{c}] global val (last epoch): mAP50 {summary[c]['last']['mAP50']:.4f} | "
+              f"mAP50-95 {summary[c]['last']['mAP50_95']:.4f}  (best epoch: {summary[c]['best']['mAP50']:.4f})")
 
     print(f"\nSummary: {summary_path}")
 
