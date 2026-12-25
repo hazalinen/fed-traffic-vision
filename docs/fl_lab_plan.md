@@ -8,6 +8,20 @@ Merkezi referans (yeniden eğitilmez): YOLO11l 06, mAP50 %92,59, mAP50-95 %73,24
 
 Komutlar Linux kabuğu (bash) içindir. Windows'ta aynı komutlar PowerShell'de çalışır (bkz. `docker/README.md`).
 
+## Colab ve görev dağılımı
+
+Docker gerektirmeyen bütün deneyler Colab'da tek notebook ile çalışır: `notebooks/14_fl_deney.ipynb`
+(`DENEY = "noniid/mix1"` gibi deney adını yazıp bütün hücreleri çalıştırmak yeterli; veri bölme, 5 istemci,
+devam etme otomatik). Her yeni hesapta önce `fedavg/smoke` (güvenilirlik için `security/smoke`) çalıştırılır.
+
+| Kişi | Başlık | Deneyler (`DENEY`) |
+|---|---|---|
+| Hazal | Temel karşılaştırma + istemci güvenilirliği | yerel baseline (`notebooks/13_local_baseline_yolo11l.ipynb`), `security/*` (9 çalıştırma) |
+| Nida | Veri (Non-IID) | `noniid/mix1`, `noniid/mix05`, `noniid/mix0_unweighted` |
+| Aydın | İletişimi azaltma | `compression/int8`, `compression/fp16`, `compression/neck_head` |
+| 4. kişi | Ağ koşulları | ağ senaryoları (Docker, güçlü GPU, gerçek ayarlar, 3–5 tur), `network/dropout_p30` |
+| Arkadaş / lab | Ana sonuç | `fedavg/fedavg_r60_s42`; lab: `_s43`, `_s44` |
+
 ## 0. Hazırlık (bir kez)
 
 1. Repo: `git clone -b experiments https://github.com/hazalinen/fed-traffic-vision.git && cd fed-traffic-vision`
