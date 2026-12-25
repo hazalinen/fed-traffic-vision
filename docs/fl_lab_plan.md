@@ -16,10 +16,10 @@ devam etme otomatik). Her yeni hesapta önce `fedavg/smoke` (güvenilirlik için
 
 | Kişi | Başlık | Deneyler (`DENEY`) |
 |---|---|---|
-| Hazal | Temel karşılaştırma + istemci güvenilirliği + iletişim | yerel baseline (`notebooks/13_local_baseline_yolo11l.ipynb`), `security/*` (9 çalıştırma), `compression/int8`, `compression/neck_head` |
-| Nida | Veri (Non-IID) + bağlantı kopması | `noniid/mix1`, `noniid/mix05`, `noniid/mix0_unweighted`, `network/dropout_p30` |
-| Aydın | İletişim (ek) | `compression/fp16` |
-| 4. kişi | Ağ koşulları | ağ senaryoları (Docker, güçlü GPU, gerçek ayarlar, 3–5 tur) |
+| Hazal | Temel karşılaştırma + istemci güvenilirliği + seçici katman | yerel baseline (`notebooks/13_local_baseline_yolo11l.ipynb`), `security/*` (9 çalıştırma), `compression/neck_head` |
+| Nida | Veri (Non-IID) | `noniid/mix1`, `noniid/mix05`, `noniid/mix0_unweighted` |
+| Aydın | İletişimi azaltma (sıkıştırma) | `compression/int8`, `compression/fp16` |
+| 4. kişi | Ağ koşulları | ağ senaryoları (Docker, güçlü GPU, gerçek ayarlar, 3–5 tur), `network/dropout_p30` |
 | Arkadaş / lab | Ana sonuç | `fedavg/fedavg_r60_s42`; lab: `_s43`, `_s44` |
 
 ## 0. Hazırlık (bir kez)
