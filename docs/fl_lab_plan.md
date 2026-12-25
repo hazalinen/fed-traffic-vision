@@ -64,7 +64,7 @@ Raporda ortalama ± standart sapma verilir. Diğer bütün deneyler `fedavg_r60_
 
 ## 2. Yerel baseline (FL yok, her istemci tek başına)
 
-Docker gerekmez, tek GPU yeter (`--epochs` = FL tur sayısı):
+Docker gerekmez, tek GPU yeter (`--epochs` = FL tur sayısı). Colab'da: `notebooks/13_local_baseline_yolo11l.ipynb`.
 
 ```bash
 python src/federated/local_baseline.py --data-root "$DATA_DIR" --out-dir runs/local --epochs 60 --device 0
