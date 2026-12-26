@@ -1,0 +1,11 @@
+# YOLO11l federated learning results (v6 data, 800 px, 1,535-image global val)
+
+| Method | mAP50 | mAP50-95 | Source |
+|---|---|---|---|
+| Centralized (notebook 06, 60 epochs) | 0.9259 | 0.7324 | notebook 06 |
+| FedAvg, 60 rounds x 1 local epoch, seed 42 (batch 4, RTX 3060 Ti) | 0.8817 | 0.6794 | `fedavg_r60_s42/rounds.csv` |
+| Local only, mean of 4 clients (epoch 60) | 0.5950 | 0.4391 | `local_baseline_e60/summary.csv` |
+
+Local baseline: each client trains alone for 60 epochs, no early stopping; `last` = epoch 60 (the local
+model), `best` = best validation epoch (epoch 1 for every client, mostly COCO-pretrained knowledge).
+UA-DETRAC has no motorcycle labels, hence 0.0 for that class.
