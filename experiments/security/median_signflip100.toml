@@ -1,0 +1,11 @@
+# Security experiment: median_signflip100 (sign-flip x100; x10 did not hurt FedAvg: updates from 500 images / 1 epoch are too small)
+# Run inside the server container:
+#   flwr run src/federated fedtraffic --stream --run-config experiments/security/median_signflip100.toml
+num-server-rounds = 60
+min-nodes = 5
+run-name = "sec_median_signflip100"
+strategy = "median"
+num-malicious = 1
+attack = "sign-flip"
+attack-clients = "mio_tcd_b"
+attack-scale = 100.0
