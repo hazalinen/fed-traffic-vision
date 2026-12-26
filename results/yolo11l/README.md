@@ -5,6 +5,7 @@
 | Centralized (notebook 06, 60 epochs) | 0.9259 | 0.7324 | notebook 06 |
 | FedAvg, 60 rounds x 1 local epoch, seed 42 (batch 4, RTX 3060 Ti) | 0.8817 | 0.6794 | `fedavg_r60_s42/rounds.csv` |
 | FedAvg IID (`noniid/mix1`), 60 rounds, seed 42 (batch 16, Colab L4) | 0.9305 | 0.7313 | `noniid_mix1/rounds.csv` |
+| FedAvg + int8 upload compression (`compression/int8`), 60 rounds, seed 42 (batch 16, Colab L4); 507.5 MB/round vs 812 MB | 0.8964 | 0.6978 | `compression_int8/rounds.csv` |
 | Local only, mean of 4 clients (epoch 60) | 0.5950 | 0.4391 | `local_baseline_e60/summary.csv` |
 
 Local baseline: each client trains alone for 60 epochs, no early stopping; `last` = epoch 60 (the local
@@ -18,3 +19,4 @@ Compare runs by the mean of the last 10 rounds (single rounds swing about ±1 po
 | Run | mAP50 (last 10 mean) | mAP50 (round 60) | Source |
 |---|---|---|---|
 | FedAvg, no attack | 0.7452 | 0.7457 | `sec_fedavg_clean/rounds.csv` |
+| FedAvg, sign-flip x10 on mio_tcd_b (no visible harm) | 0.7569 | 0.7587 | rounds.csv not yet added |
