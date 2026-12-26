@@ -1,0 +1,11 @@
+# Diagnostic run (2 rounds, ~10 min): prints how much each client's update changes the model
+# ("update size" lines) and how much the aggregate moves ("aggregate change"), to check
+# whether the x100 sign-flip of mio_tcd_b actually reaches the global model.
+num-server-rounds = 2
+min-nodes = 5
+run-name = "sec_debug_signflip100"
+strategy = "fedavg"
+num-malicious = 1
+attack = "sign-flip"
+attack-clients = "mio_tcd_b"
+attack-scale = 100.0

@@ -27,6 +27,7 @@ from flwr.app import Context, Message, MetricRecord, RecordDict
 from flwr.clientapp import ClientApp
 
 from fedtraffic.task import (
+    relative_change,
     arrays_nbytes,
     arrays_to_model,
     compress_update,
@@ -108,9 +109,14 @@ def train(msg: Message, context: Context) -> Message:
 
     global_sd = msg.content["arrays"].to_torch_state_dict()
     trained_sd = model_to_arrays(trained).to_torch_state_dict()
+    honest = relative_change(global_sd, trained_sd)
     if attack in ("sign-flip", "noise"):
         trained_sd = poison_update(global_sd, trained_sd, attack, float(rc.get("attack-scale", 4.0)),
                                    seed=int(rc["seed"]) + server_round)
+    sent = relative_change(global_sd, trained_sd)
+    print(f"[{client_id}] round {server_round} update size (relative to global): "
+          f"trained weights {honest['weights']:.2e}, bn {honest['bn']:.2e} | "
+          f"sent weights {sent['weights']:.2e}, bn {sent['bn']:.2e}", flush=True)
     # Optional smaller upload (communication experiments); the server decompresses it.
     arrays = compress_update(global_sd, trained_sd, str(rc.get("compression", "none")), transfer)
     upload_bytes = arrays_nbytes(arrays)

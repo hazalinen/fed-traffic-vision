@@ -33,6 +33,7 @@ from flwr.serverapp.strategy import FedAvg, FedMedian, FedTrimmedAvg, MultiKrum
 from flwr.serverapp.strategy.multikrum import select_multikrum
 
 from fedtraffic.task import (
+    relative_change,
     arrays_nbytes,
     arrays_to_model,
     build_model,
@@ -132,7 +133,16 @@ def add_decompression(strategy: FedAvg, stats: dict) -> FedAvg:
             m.content["arrays"] = decompress_update(stats["global"], m.content["arrays"])
         stats["upload_mb"] = upload / 1e6
         stats["clients"] = ok
-        return aggregate_train(server_round, replies)
+        result = aggregate_train(server_round, replies)
+        try:  # diagnostics: how far the aggregated model moved from the global model of this round
+            agg = result[0]
+            if agg is not None:
+                ch = relative_change(stats["global"], agg.to_torch_state_dict())
+                print(f"[server] round {server_round} aggregate change: weights {ch['weights']:.2e}, "
+                      f"bn {ch['bn']:.2e}", flush=True)
+        except Exception as e:  # never let a log line stop training
+            print(f"[server] round {server_round} aggregate change: n/a ({e})", flush=True)
+        return result
 
     strategy.configure_train, strategy.aggregate_train = configure, aggregate
     return strategy

@@ -195,6 +195,20 @@ def round_lr(server_round: int, num_rounds: int, lr0: float, lrf: float) -> floa
     return lr0 * (1.0 - frac * (1.0 - lrf))
 
 
+def relative_change(base_sd: dict[str, torch.Tensor], new_sd: dict[str, torch.Tensor]) -> dict[str, float]:
+    """||new - base|| / ||base|| over learnable weights and over BatchNorm running statistics (diagnostics)."""
+    out = {}
+    for name, pick in (("weights", lambda k: "running_" not in k), ("bn", lambda k: "running_" in k)):
+        num = den = 0.0
+        for k, b in base_sd.items():
+            if k in new_sd and b.is_floating_point() and pick(k):
+                b = b.detach().float().cpu()
+                num += float((new_sd[k].detach().float().cpu() - b).pow(2).sum())
+                den += float(b.pow(2).sum())
+        out[name] = (num ** 0.5) / (den ** 0.5) if den > 0 else 0.0
+    return out
+
+
 def poison_update(global_sd: dict[str, torch.Tensor], trained_sd: dict[str, torch.Tensor],
                   mode: str, scale: float, seed: int) -> dict[str, torch.Tensor]:
     """Turn an honest update into a malicious or faulty one (robustness experiments).
