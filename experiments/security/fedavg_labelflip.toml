@@ -3,9 +3,10 @@
 #   flwr run src/federated fedtraffic --stream --run-config experiments/security/fedavg_labelflip.toml
 num-server-rounds = 60
 min-nodes = 5
-run-name = "sec_fedavg_labelflip"
+run-name = "sec_fedavg_labelflip_v2"
 strategy = "fedavg"
 num-malicious = 1
 attack = "label-flip"
 attack-clients = "mio_tcd_b"
 attack-scale = 10.0
+amp-carry = true

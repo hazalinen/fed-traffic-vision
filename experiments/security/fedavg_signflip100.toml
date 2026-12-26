@@ -3,9 +3,10 @@
 #   flwr run src/federated fedtraffic --stream --run-config experiments/security/fedavg_signflip100.toml
 num-server-rounds = 60
 min-nodes = 5
-run-name = "sec_fedavg_signflip100"
+run-name = "sec_fedavg_signflip100_v2"
 strategy = "fedavg"
 num-malicious = 1
 attack = "sign-flip"
 attack-clients = "mio_tcd_b"
 attack-scale = 100.0
+amp-carry = true

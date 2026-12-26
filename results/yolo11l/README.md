@@ -16,6 +16,13 @@ UA-DETRAC has no motorcycle labels, hence 0.0 for that class.
 
 Compare runs by the mean of the last 10 rounds (single rounds swing about ±1 point with this little data).
 
+**The runs below (v1) are not valid.** With 500 images per client a round has only ~8 optimizer steps, and
+Ultralytics starts a fresh AMP GradScaler (loss scale 65536) on every `yolo.train()` call. YOLO gradients
+overflow at that scale, so every step of every round was skipped: only BatchNorm statistics changed
+(diagnostic run: aggregate weight change 1e-5 per round, BatchNorm 5e-2), the weights never learned, and
+no attack could have an effect. Fixed with `amp-carry = true` (the loss scale is carried between rounds);
+the security runs are repeated as `*_v2`.
+
 | Run | mAP50 (last 10 mean) | mAP50 (round 60) | Source |
 |---|---|---|---|
 | FedAvg, no attack | 0.7452 | 0.7457 | `sec_fedavg_clean/rounds.csv` |

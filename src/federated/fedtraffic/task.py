@@ -250,6 +250,9 @@ def count_images(list_file: str | Path) -> int:
         return sum(1 for line in f if line.strip())
 
 
+AMP_INIT_SCALE = 1024.0  # first-round loss scale (Ultralytics/PyTorch default 65536 overflows for YOLO)
+
+
 def train_local(
     model: torch.nn.Module,
     data_yaml: str,
@@ -267,13 +270,47 @@ def train_local(
     seed: int,
     aug: dict | None = None,
     freeze: int = 0,
+    carry_amp_scale: bool = False,
 ) -> torch.nn.Module:
     """Train `model` on one client's data with Ultralytics and return the trained FP32 model."""
     from ultralytics import YOLO
 
+    # AMP loss scale carried over between rounds. Ultralytics builds a new GradScaler every
+    # yolo.train() call, starting at 65536. YOLO gradients overflow at that scale, so the first
+    # optimizer steps of every call are skipped while the scaler halves itself. With small clients
+    # (500 images = 8 optimizer steps a round) that skipped *every* step: only BatchNorm statistics
+    # changed and the weights never learned. Start from the scale the previous round ended with.
+    scale_file = Path(project) / name / "amp_scale.txt"
+    amp_log: dict = {}
+
+    def _restore_scale(trainer):
+        s = getattr(trainer, "scaler", None)
+        if s is None or not s.is_enabled():
+            return
+        try:
+            start = float(scale_file.read_text()) if scale_file.exists() else AMP_INIT_SCALE
+            trainer.scaler = torch.amp.GradScaler("cuda", init_scale=start, enabled=True)
+            amp_log["start"] = start
+        except Exception as e:  # keep Ultralytics' scaler if anything goes wrong
+            print(f"[amp] could not set loss scale: {e}", flush=True)
+
+    def _save_scale(trainer):
+        s = getattr(trainer, "scaler", None)
+        if s is None or not s.is_enabled():
+            return
+        end = float(s.get_scale())
+        scale_file.parent.mkdir(parents=True, exist_ok=True)
+        scale_file.write_text(str(end))
+        ema = getattr(trainer, "ema", None)
+        print(f"[amp] loss scale {amp_log.get('start', 'default')} -> {end:g}, "
+              f"optimizer steps {getattr(ema, 'updates', '?')}", flush=True)
+
     with tempfile.TemporaryDirectory() as tmp:
         ckpt = save_checkpoint(model, Path(tmp) / "global.pt")
         yolo = YOLO(str(ckpt))
+        if carry_amp_scale:  # run-config `amp-carry` (on for the security runs; see above)
+            yolo.add_callback("on_pretrain_routine_end", _restore_scale)
+            yolo.add_callback("on_train_end", _save_scale)
         yolo.train(
             data=data_yaml,
             epochs=epochs,

@@ -103,6 +103,7 @@ def train(msg: Message, context: Context) -> Message:
             seed=int(rc["seed"]) + server_round,
             aug=train_aug_args(rc),
             freeze=transfer_start(transfer),
+            carry_amp_scale=bool(rc.get("amp-carry", False)),
         )
         train_seconds = time.time() - t0
     print(f"[{client_id}] round {server_round} done in {train_seconds:.0f}s", flush=True)

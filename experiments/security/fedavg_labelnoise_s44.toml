@@ -1,10 +1,11 @@
 # Repeat of security/fedavg_labelnoise.toml with seed 44 (to measure run-to-run noise).
 num-server-rounds = 60
 min-nodes = 5
-run-name = "sec_fedavg_labelnoise_s44"
+run-name = "sec_fedavg_labelnoise_s44_v2"
 strategy = "fedavg"
 num-malicious = 1
 attack = "label-noise"
 attack-clients = "mio_tcd_b"
 attack-scale = 10.0
 seed = 44
+amp-carry = true

@@ -3,9 +3,10 @@
 #   flwr run src/federated fedtraffic --stream --run-config experiments/security/multikrum_labelnoise.toml
 num-server-rounds = 60
 min-nodes = 5
-run-name = "sec_multikrum_labelnoise"
+run-name = "sec_multikrum_labelnoise_v2"
 strategy = "multikrum"
 num-malicious = 1
 attack = "label-noise"
 attack-clients = "mio_tcd_b"
 attack-scale = 10.0
+amp-carry = true
