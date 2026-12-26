@@ -3,7 +3,8 @@
 Bu deneyde modelin doğruluğunu değil, **ağ koşullarının bir FL turunu ne kadar uzattığını** ölçüyoruz.
 Sunucu ve 4 istemci (kamera) ayrı Docker konteynerlerinde çalışır; istemcilerin ağına yapay gecikme,
 düşük bant genişliği ve paket kaybı eklenir. Eğitim gerçek ayarlarla yapılır (YOLO11l, 800 px, tüm veri),
-sadece tur sayısı kısadır (3 tur), çünkü tur süresi turdan tura değişmez.
+sadece tur sayısı kısadır (5 tur): doğruluk değil tur süresi ölçüldüğü için 60 tura gerek yoktur;
+1. tur ısınma sayılır, 2–5. turların süreleri ortalama ± sapma olarak raporlanır.
 
 ## Gerekenler
 
@@ -88,8 +89,8 @@ foreach ($s in 'delay100','delay300','rate20','rate5','lossy','straggler') {
 | `lossy` | 100 ms gecikme + %2 paket kaybı |
 | `straggler` | Sadece VisDrone istemcisi çok yavaş (500 ms, 2 Mbit/s) |
 
-**Süre:** bir senaryo güçlü bir GPU'da ~45–90 dakika, 8 GB'lık GPU'da daha uzun. 7 senaryo toplam
-yaklaşık 6–12 saat. Bilgisayar bu sırada kapanmamalı ve uykuya geçmemeli.
+**Süre:** bir senaryo güçlü bir GPU'da ~1,5–2,5 saat, 8 GB'lık GPU'da daha uzun. 7 senaryo toplam
+yaklaşık 10–18 saat; iki güne bölünebilir. Bilgisayar bu sırada kapanmamalı ve uykuya geçmemeli.
 
 ## 6. Sonuçlar
 

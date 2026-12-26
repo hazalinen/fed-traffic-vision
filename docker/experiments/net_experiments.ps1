@@ -4,9 +4,9 @@ param(
     [string]$Scenario,
 
     # Real training settings (YOLO11l, 800 px, full client data). Round time does not change from round
-    # to round, so 3 rounds are enough; round 1 also includes warm-up, so report rounds 2..N.
+    # to round, so 5 rounds give 4 timed rounds (round 1 includes warm-up) for a mean and spread per scenario.
     [ValidateRange(2, 10)]
-    [int]$Rounds = 3,
+    [int]$Rounds = 5,
 
     # 16 on GPUs with >= 20 GB, 8 on 12-16 GB, 4 on 8 GB.
     [ValidateSet(4, 8, 16)]
