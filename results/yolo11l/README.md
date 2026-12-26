@@ -4,6 +4,7 @@
 |---|---|---|---|
 | Centralized (notebook 06, 60 epochs) | 0.9259 | 0.7324 | notebook 06 |
 | FedAvg, 60 rounds x 1 local epoch, seed 42 (batch 4, RTX 3060 Ti) | 0.8817 | 0.6794 | `fedavg_r60_s42/rounds.csv` |
+| FedAvg IID (`noniid/mix1`), 60 rounds, seed 42 (batch 16, Colab L4) | 0.9305 | 0.7313 | `noniid_mix1/rounds.csv` |
 | Local only, mean of 4 clients (epoch 60) | 0.5950 | 0.4391 | `local_baseline_e60/summary.csv` |
 
 Local baseline: each client trains alone for 60 epochs, no early stopping; `last` = epoch 60 (the local
