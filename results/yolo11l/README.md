@@ -10,3 +10,11 @@
 Local baseline: each client trains alone for 60 epochs, no early stopping; `last` = epoch 60 (the local
 model), `best` = best validation epoch (an early epoch, mostly COCO-pretrained knowledge).
 UA-DETRAC has no motorcycle labels, hence 0.0 for that class.
+
+## Client robustness (5 clients, MIO-TCD split in two, 500 images per client, 60 rounds)
+
+Compare runs by the mean of the last 10 rounds (single rounds swing about ±1 point with this little data).
+
+| Run | mAP50 (last 10 mean) | mAP50 (round 60) | Source |
+|---|---|---|---|
+| FedAvg, no attack | 0.7452 | 0.7457 | `sec_fedavg_clean/rounds.csv` |
