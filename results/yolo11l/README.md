@@ -20,3 +20,4 @@ Compare runs by the mean of the last 10 rounds (single rounds swing about ±1 po
 |---|---|---|---|
 | FedAvg, no attack | 0.7452 | 0.7457 | `sec_fedavg_clean/rounds.csv` |
 | FedAvg, sign-flip x10 on mio_tcd_b (no visible harm) | 0.7569 | 0.7587 | rounds.csv not yet added |
+| FedAvg, label-noise on mio_tcd_b (no visible harm) | 0.7469 | 0.7450 | rounds.csv not yet added |
