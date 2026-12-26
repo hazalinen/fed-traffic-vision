@@ -147,7 +147,7 @@ FL experiments/network/dropout_p30.toml
 
 **Ağ senaryoları.** Doğruluk değil tur süresi ve iletişim maliyeti ölçülür; bu yüzden 3–5 tur yeter (her tur aynı
 işi yapar, süre turdan tura değişmez). Senaryolar: `baseline`, `delay100`, `delay300`, `rate20`, `rate5`, `lossy`,
-`straggler` (`docker/experiments/net_experiments.ps1`, Windows PowerShell betiği).
+`straggler` (`docker/experiments/net_experiments.ps1`, Windows PowerShell betiği; adım adım talimat: `docs/ag_senaryolari_talimat.md`).
 
 ## Sonuç dosyaları
 

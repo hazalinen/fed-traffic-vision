@@ -3,8 +3,17 @@ param(
     [ValidateSet('baseline', 'delay100', 'delay300', 'rate20', 'rate5', 'lossy', 'straggler')]
     [string]$Scenario,
 
-    [ValidateRange(1800, 14400)]
-    [int]$TimeoutSeconds = 3600
+    # Real training settings (YOLO11l, 800 px, full client data). Round time does not change from round
+    # to round, so 3 rounds are enough; round 1 also includes warm-up, so report rounds 2..N.
+    [ValidateRange(2, 10)]
+    [int]$Rounds = 3,
+
+    # 16 on GPUs with >= 20 GB, 8 on 12-16 GB, 4 on 8 GB.
+    [ValidateSet(4, 8, 16)]
+    [int]$Batch = 16,
+
+    [ValidateRange(1800, 43200)]
+    [int]$TimeoutSeconds = 21600
 )
 
 $ErrorActionPreference = 'Stop'
@@ -245,7 +254,7 @@ try {
     $stdoutPath = Join-Path $resultDir 'flower-run.stdout.log'
     $stderrPath = Join-Path $resultDir 'flower-run.stderr.log'
     $runLogPath = Join-Path $resultDir 'flower-run.log'
-    $process = Start-Process -FilePath $dockerPath -ArgumentList 'compose exec -T server flwr run src/federated fedtraffic --stream --run-config num-server-rounds=2' -PassThru -NoNewWindow -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+    $process = Start-Process -FilePath $dockerPath -ArgumentList "compose exec -T server flwr run src/federated fedtraffic --stream --run-config `"num-server-rounds=$Rounds batch=$Batch`"" -PassThru -NoNewWindow -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
     if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
         $process.Kill()
         $process.WaitForExit()
@@ -275,16 +284,18 @@ try {
     if (-not (Test-Path -LiteralPath (Join-Path $resultDir 'rounds.csv'))) { throw 'Copied rounds.csv does not exist.' }
 
     $rows = Import-Csv -LiteralPath (Join-Path $resultDir 'rounds.csv')
-    $round1 = $rows | Where-Object { $_.round -eq '1' } | Select-Object -First 1
-    $round2 = $rows | Where-Object { $_.round -eq '2' } | Select-Object -First 1
-    if ($null -eq $round2) { throw 'Copied rounds.csv does not contain round=2; scenario is unsuccessful.' }
-    $round1Seconds = if ($null -ne $round1) { $round1.round_seconds } else { 'missing' }
+    $last = $rows | Where-Object { $_.round -eq "$Rounds" } | Select-Object -First 1
+    if ($null -eq $last) { throw "Copied rounds.csv does not contain round=$Rounds; scenario is unsuccessful." }
+    $later = @($rows | Where-Object { [int]$_.round -ge 2 })
+    $meanSeconds = ($later | Measure-Object -Property round_seconds -Average).Average
     $summary = @(
         "scenario=$Scenario"
-        "round1_seconds=$round1Seconds"
-        "round2_seconds=$($round2.round_seconds)"
-        "round2_map50=$($round2.map50)"
-        "round2_map50_95=$($round2.map50_95)"
+        "rounds=$Rounds"
+        "batch=$Batch"
+        "round_seconds=" + (($rows | Where-Object { [int]$_.round -ge 1 } | ForEach-Object { $_.round_seconds }) -join ',')
+        "mean_round_seconds_from_round2=$([math]::Round($meanSeconds, 1))"
+        "comm_mb_round=$($last.comm_mb_round)"
+        "last_map50=$($last.map50)"
     )
     $summary | Set-Content -LiteralPath (Join-Path $resultDir 'summary.txt') -Encoding UTF8
     $runSucceeded = $true
