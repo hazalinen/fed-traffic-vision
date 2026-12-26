@@ -7,5 +7,5 @@
 | Local only, mean of 4 clients (epoch 60) | 0.5950 | 0.4391 | `local_baseline_e60/summary.csv` |
 
 Local baseline: each client trains alone for 60 epochs, no early stopping; `last` = epoch 60 (the local
-model), `best` = best validation epoch (epoch 1 for every client, mostly COCO-pretrained knowledge).
+model), `best` = best validation epoch (an early epoch, mostly COCO-pretrained knowledge).
 UA-DETRAC has no motorcycle labels, hence 0.0 for that class.
