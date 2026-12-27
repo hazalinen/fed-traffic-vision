@@ -3,7 +3,7 @@
 #   flwr run src/federated fedtraffic --stream --run-config experiments/security/smoke.toml
 num-server-rounds = 2
 min-nodes = 5
-run-name = "sec_smoke_v2"
+run-name = "sec_smoke_v3"
 strategy = "multikrum"
 num-malicious = 1
 attack = "sign-flip"

@@ -3,7 +3,7 @@
 #   flwr run src/federated fedtraffic --stream --run-config experiments/security/multikrum_signflip100.toml
 num-server-rounds = 60
 min-nodes = 5
-run-name = "sec_multikrum_signflip100_v2"
+run-name = "sec_multikrum_signflip100_v3"
 strategy = "multikrum"
 num-malicious = 1
 attack = "sign-flip"

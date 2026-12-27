@@ -1,7 +1,7 @@
 # Repeat of security/multikrum_labelnoise.toml with seed 43 (to measure run-to-run noise).
 num-server-rounds = 60
 min-nodes = 5
-run-name = "sec_multikrum_labelnoise_s43_v2"
+run-name = "sec_multikrum_labelnoise_s43_v3"
 strategy = "multikrum"
 num-malicious = 1
 attack = "label-noise"

@@ -3,7 +3,7 @@
 #   flwr run src/federated fedtraffic --stream --run-config experiments/security/multikrum_labelflip.toml
 num-server-rounds = 60
 min-nodes = 5
-run-name = "sec_multikrum_labelflip_v2"
+run-name = "sec_multikrum_labelflip_v3"
 strategy = "multikrum"
 num-malicious = 1
 attack = "label-flip"

@@ -30,7 +30,8 @@ from collections.abc import Iterable
 from flwr.app import ArrayRecord, ConfigRecord, Context, Message, MetricRecord
 from flwr.serverapp import Grid, ServerApp
 from flwr.serverapp.strategy import FedAvg, FedMedian, FedTrimmedAvg, MultiKrum
-from flwr.serverapp.strategy.multikrum import select_multikrum
+from flwr.serverapp.strategy.strategy_utils import aggregate_arrayrecords
+import numpy as np
 
 from fedtraffic.task import (
     relative_change,
@@ -48,6 +49,31 @@ from fedtraffic.task import (
 app = ServerApp()
 
 
+def select_multikrum_weights(contents: list, num_malicious: int, num_select: int) -> list:
+    """MultiKrum selection that measures distances on learnable weights only.
+
+    Flower's select_multikrum flattens every array, BatchNorm running statistics included.
+    Those statistics differ strongly between camera domains (and are large in magnitude),
+    so they dominated the distances: the sign-flip attacker (whose BN statistics are honest
+    and match its twin client mio_tcd_a) looked "normal" and an honest client was dropped.
+    Here BN buffers and integer counters are left out of the distance; the selected
+    updates are still aggregated in full.
+    """
+    key = list(contents[0].array_records.keys())[0]
+    vecs = []
+    for c in contents:
+        rec = c[key]
+        parts = [np.asarray(rec[k].numpy(), dtype=np.float64).ravel() for k in rec.keys()
+                 if "running_" not in k and "num_batches_tracked" not in k]
+        vecs.append(np.concatenate(parts))
+    flat = np.stack(vecs)
+    sq = np.square(flat).sum(axis=1)
+    dist = sq[:, None] + sq[None, :] - 2 * flat @ flat.T
+    n_close = max(1, len(contents) - num_malicious - 2)
+    scores = [np.sort(row)[1:n_close + 1].sum() for row in dist]
+    return [contents[i] for i in np.argsort(scores)[:num_select]]
+
+
 class LoggedMultiKrum(MultiKrum):
     """MultiKrum that also writes which updates it kept (attackers selected or not)."""
 
@@ -60,7 +86,8 @@ class LoggedMultiKrum(MultiKrum):
         valid, _ = self._check_and_log_replies(replies, is_train=True)
         if valid:
             contents = [m.content for m in valid]
-            kept = {id(c) for c in select_multikrum(contents, self.num_malicious_nodes, self.num_nodes_to_select)}
+            selected = select_multikrum_weights(contents, self.num_malicious_nodes, self.num_nodes_to_select)
+            kept = {id(c) for c in selected}
             flags = []
             for c in contents:
                 mr = next(iter(c.metric_records.values()))
@@ -80,7 +107,10 @@ class LoggedMultiKrum(MultiKrum):
                 w.writerow(row)
             print(f"[server] krum round {row['round']}: kept {row['selected']}/{row['replies']}, "
                   f"attackers kept {row['attackers_selected']}/{row['attackers_in_replies']}", flush=True)
-        return super().aggregate_train(server_round, replies)
+            arrays = aggregate_arrayrecords(selected, self.weighted_by_key)
+            metrics = self.train_metrics_aggr_fn(selected, self.weighted_by_key)
+            return arrays, metrics
+        return None, None
 
 
 def make_strategy(rc, min_nodes: int, run_dir: Path, offset: int) -> FedAvg:
