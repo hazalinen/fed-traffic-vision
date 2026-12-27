@@ -30,6 +30,7 @@ the security runs are repeated as `*_v2`.
 | Run | mAP50 (last 10 mean) | mAP50 (round 60) | mAP50-95 (round 60) | Source |
 |---|---|---|---|---|
 | FedAvg, no attack | 0.8577 | 0.8594 | 0.6577 | Colab output (rounds.csv not yet added) |
+| FedAvg, sign-flip x10 on mio_tcd_b (stopped at round 20, T4 batch 8; collapsed, round-1 mAP50 0.1183, round 17 0.0000) | 0.0490 | 0.0144 (r20) | 0.0103 (r20) | `sec_fedavg_signflip_v2/rounds.csv` |
 
 ### v1 (invalid, kept for the record)
 
