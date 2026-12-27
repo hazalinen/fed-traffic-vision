@@ -112,7 +112,7 @@ docker compose exec ua_detrac tc qdisc del dev eth0 root
 docker compose exec ua_detrac tc qdisc show dev eth0
 ```
 
-Her koşul için listener'ı yeniden başlatın. `rate 5mbit` veya `delay 300ms 50ms` kullanırken `add` komutundaki netem parametresini değiştirin. Kural yok koşulunda `add` adımını atlayın. Her ölçümden sonra `qdisc show` ile `noqueue` durumunu doğrulayın. Bu qdisc istemciden sunucuya giden trafiği etkiler. Sonuçları `results/network/bandwidth_check.md` tablosuna kaydedin.
+Her koşul için listener'ı yeniden başlatın. `rate 5mbit` veya `delay 300ms` kullanırken `add` komutundaki netem parametresini değiştirin. Kural yok koşulunda `add` adımını atlayın. Her ölçümden sonra `qdisc show` ile `noqueue` durumunu doğrulayın. Bu qdisc istemciden sunucuya giden trafiği etkiler. Sonuçları `results/network/bandwidth_check.md` tablosuna kaydedin.
 
 Deneyler tamamlandığında servisleri kapatın:
 

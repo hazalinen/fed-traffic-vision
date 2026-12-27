@@ -31,7 +31,7 @@ $netemArgs = @()
 switch ($Scenario) {
     'baseline'  { $targets = @() }
     'delay100'  { $targets = $clients; $netemArgs = @('delay', '100ms', '20ms') }
-    'delay300'  { $targets = $clients; $netemArgs = @('delay', '300ms', '50ms') }
+    'delay300'  { $targets = $clients; $netemArgs = @('delay', '300ms') }
     'rate20'    { $targets = $clients; $netemArgs = @('rate', '20mbit') }
     'rate5'     { $targets = $clients; $netemArgs = @('rate', '5mbit') }
     'lossy'     { $targets = $clients; $netemArgs = @('delay', '100ms', 'loss', '2%') }
