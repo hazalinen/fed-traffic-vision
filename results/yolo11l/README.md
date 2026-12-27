@@ -23,6 +23,14 @@ overflow at that scale, so every step of every round was skipped: only BatchNorm
 no attack could have an effect. Fixed with `amp-carry = true` (the loss scale is carried between rounds);
 the security runs are repeated as `*_v2`.
 
+### v2 (fixed, weights learn)
+
+| Run | mAP50 (last 10 mean) | mAP50 (round 60) | mAP50-95 (round 60) | Source |
+|---|---|---|---|---|
+| FedAvg, no attack | 0.8577 | 0.8594 | 0.6577 | Colab output (rounds.csv not yet added) |
+
+### v1 (invalid, kept for the record)
+
 | Run | mAP50 (last 10 mean) | mAP50 (round 60) | Source |
 |---|---|---|---|
 | FedAvg, no attack | 0.7452 | 0.7457 | `sec_fedavg_clean/rounds.csv` |
