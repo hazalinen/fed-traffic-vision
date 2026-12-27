@@ -8,6 +8,7 @@
 | FedAvg half IID (`noniid/mix05`), 60 rounds, seed 42 (batch 16, Colab L4); last-10 mean 0.9350 | 0.9347 | 0.7310 | `noniid_mix05/rounds.csv` |
 | FedAvg + int8 upload compression (`compression/int8`), 60 rounds, seed 42 (batch 16, Colab L4); 507.5 MB/round vs 812 MB | 0.8964 | 0.6978 | `compression_int8/rounds.csv` |
 | FedAvg + fp16 upload (`compression/fp16`), 60 rounds, seed 42 (batch 16, Colab L4); 609.0 MB/round vs 812 MB | 0.8981 | 0.6999 | `compression_fp16/rounds.csv` |
+| FedAvg, only neck + head trained and sent (`compression/neck_head`), 60 rounds, seed 42 (batch 16, Colab L4); 606.2 MB/round vs 812 MB, ~360 s/round vs ~500 s; last-10 mean 0.9058 | 0.9078 | 0.7014 | `compression_neck_head/rounds.csv` |
 | Local only, mean of 4 clients (epoch 60) | 0.5950 | 0.4391 | `local_baseline_e60/summary.csv` |
 
 Local baseline: each client trains alone for 60 epochs, no early stopping; `last` = epoch 60 (the local
