@@ -198,7 +198,8 @@ def round_lr(server_round: int, num_rounds: int, lr0: float, lrf: float) -> floa
 def relative_change(base_sd: dict[str, torch.Tensor], new_sd: dict[str, torch.Tensor]) -> dict[str, float]:
     """||new - base|| / ||base|| over learnable weights and over BatchNorm running statistics (diagnostics)."""
     out = {}
-    for name, pick in (("weights", lambda k: "running_" not in k), ("bn", lambda k: "running_" in k)):
+    for name, pick in (("weights", lambda k: "running_" not in k and "num_batches_tracked" not in k),
+                       ("bn", lambda k: "running_" in k)):
         num = den = 0.0
         for k, b in base_sd.items():
             if k in new_sd and b.is_floating_point() and pick(k):
