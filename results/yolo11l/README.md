@@ -107,7 +107,7 @@ the security runs are repeated as `*_v2`.
 | FedAvg, sign-flip x10 on mio_tcd_b (stopped at round 20, T4 batch 8; collapsed, round-1 mAP50 0.1183, round 17 0.0000) | 0.0490 | 0.0144 (r20) | 0.0103 (r20) | `sec_fedavg_signflip_v2/rounds.csv` |
 | MultiKrum (distances on learnable weights), sign-flip x10 on mio_tcd_b; attacker excluded in 60/60 rounds | 0.8286 | 0.8317 | 0.6310 | `sec_multikrum_signflip_v3/rounds.csv`, `selection.csv` |
 | MultiKrum (distances on learnable weights), no attack; keeps 4 of 5 honest clients every round | 0.8032 | 0.8036 | 0.6113 | `sec_multikrum_clean_v3/rounds.csv`, `selection.csv` |
-| FedAvg, label-noise on mio_tcd_b (part of the boxes get a random wrong class) | 0.8325 | 0.8326 | 0.6377 | `sec_fedavg_labelnoise_v2/rounds.csv` |
+| FedAvg, label-noise on mio_tcd_b (50% of its boxes get a random wrong class) | 0.8325 | 0.8326 | 0.6377 | `sec_fedavg_labelnoise_v2/rounds.csv` |
 
 ### v1 (invalid, kept for the record)
 
