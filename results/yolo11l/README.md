@@ -8,7 +8,7 @@ recipe were chosen on this set. Federated numbers are the round-60 model (or the
 best round, but they share the recipe. Differences of about 1 point (for example IID 93.05 vs. centralized
 92.59) are therefore not evidence that one is better. All finished models are evaluated once on the
 held-out test split (`images/test`, not used by any run) with `notebooks/15_test_degerlendirme.ipynb`;
-those numbers will be added here.
+see "Independent test set" below.
 Setup: YOLO11l (COCO-pretrained), Flower, 4 clients (one per dataset: UA-DETRAC, MIO-TCD, COCO 2017,
 VisDrone2019), 60 rounds x 1 local epoch per round, unless stated otherwise. Network scenarios: 5 rounds
 each (only round time changes, see the network section). Security runs: 5 clients (MIO-TCD split in two), 500 images per client, 60 rounds.
@@ -53,6 +53,30 @@ each (only round time changes, see the network section). Security runs: 5 client
 Local baseline: each client trains alone for 60 epochs, no early stopping; `last` = epoch 60 (the local
 model), `best` = best validation epoch (an early epoch, mostly COCO-pretrained knowledge).
 UA-DETRAC has no motorcycle labels, hence 0.0 for that class.
+
+## Independent test set (UA-DETRAC test sequences)
+
+`images/test`: 2,397 images, all from the official UA-DETRAC test sequences (car 20,812 boxes, bus 2,199,
+truck 628, motorcycle 0). No run used it for training, validation or model selection; each model is
+evaluated once (imgsz 800, conf 0.001, IoU 0.7, Ultralytics 8.4.239). Metadata count = file count, test-set
+SHA-256 `3a914c723f27aa77...` (every team member's CSV must show the same value). Because the set comes
+from one source and has no motorcycles, it measures generalisation to unseen UA-DETRAC scenes, not to all
+four sources. mAP is the mean over the three classes present.
+
+| Model | mAP50 | mAP50-95 | AP50 car | AP50 bus | AP50 truck |
+|---|---|---|---|---|---|
+| Centralized `best.pt` (best validation epoch) | 0.9614 | 0.7948 | 0.9638 | 0.9757 | 0.9445 |
+| Centralized `last.pt` (epoch 60) | 0.9625 | 0.7944 | 0.9635 | 0.9756 | 0.9486 |
+| Security, FedAvg no attack (5 clients, 500 img/client) | 0.9179 | 0.7575 | 0.9591 | 0.9797 | 0.8150 |
+| Security, MultiKrum no attack | 0.9093 | 0.7489 | 0.9596 | 0.9799 | 0.7883 |
+| Security, MultiKrum vs sign-flip x10 | 0.9255 | 0.7620 | 0.9601 | 0.9721 | 0.8442 |
+
+- `best.pt` and `last.pt` are within 0.1 point, so choosing the checkpoint on the validation set did not
+  inflate the centralized result.
+- The ranking of the security runs is the same as on validation (MultiKrum with attacker > FedAvg clean >
+  MultiKrum clean). Almost all of the gap comes from the truck class; car and bus are equal.
+- The security runs train on a 500-image subset per client, so they are not comparable to the centralized
+  model. The full-data FL models (main FedAvg, non-IID, compression) are evaluated next.
 
 ## Network scenarios (Docker + tc netem, 4 clients, 5 rounds, batch 4, RTX 3060 Ti)
 
