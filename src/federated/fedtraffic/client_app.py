@@ -18,6 +18,7 @@ Selective layer transfer: `transfer-layers` = all | neck-head | head (see task.T
 from __future__ import annotations
 
 import os
+import tempfile
 import random
 import time
 from pathlib import Path
@@ -80,7 +81,10 @@ def train(msg: Message, context: Context) -> Message:
 
     transfer = str(rc.get("transfer-layers", "all"))
     lr = round_lr(server_round, int(rc["num-server-rounds"]), float(rc["lr0"]), float(rc["lrf"]))
-    out_dir = Path(str(rc["out-dir"])) / str(rc["run-name"]) / "clients"
+    # Ultralytics writes ~1 GB of client weights (last.pt/best.pt) per run: keep them on the local
+    # disk, not in out-dir (Google Drive on Colab), which they filled up. Only metrics go to out-dir.
+    client_root = Path(os.environ.get("FEDTRAFFIC_CLIENT_DIR", Path(tempfile.gettempdir()) / "fedtraffic_clients"))
+    out_dir = client_root / str(rc["run-name"])
 
     tag = f", ATTACK={attack}" if attack != "none" else ""
     print(f"[{client_id}] round {server_round}: {num_examples} images, lr={lr:.5f}{tag}", flush=True)
