@@ -58,6 +58,70 @@ Local baseline: each client trains alone for 60 epochs, no early stopping; `last
 model), `best` = best validation epoch (an early epoch, mostly COCO-pretrained knowledge).
 UA-DETRAC has no motorcycle labels, hence 0.0 for that class.
 
+## Experiment settings and limitations
+
+**Training settings (centralized vs. federated)**
+
+| Setting | Centralized (notebook 06) | Federated (`src/federated/pyproject.toml`) |
+|---|---|---|
+| Model and start | YOLO11l, COCO-pretrained `yolo11l.pt` | same `yolo11l.pt`, head re-initialised for 4 classes |
+| Image size | 800 | 800 |
+| Training length | 60 epochs (early stopping, patience 15) | 60 rounds x 1 local epoch per client (no early stopping) |
+| Batch | 16 (8 on GPUs under 22 GB) | 16; the main run `fedavg_r60_s42` used 4 (8 GB GPU) |
+| Optimizer | SGD, lr0 0.01 (chosen by Ultralytics `optimizer=auto`), cosine decay | SGD, lr0 0.01, momentum 0.937, linear decay to 0.0001 over the rounds |
+| Augmentation and loss gains | mosaic 1.0, mixup 0.15, copy-paste 0.25, scale 0.6, hsv-v 0.5, cls 0.8, box 7.5 | same values |
+| Data | all four sources pooled | each client trains only on its own source |
+| Seed | 42 | 42 (43 and 44 in progress) |
+
+Differences that remain: batch size of the main run (4 vs 16; `fedavg_r60_s43` repeats it with 16),
+learning-rate schedule (cosine vs linear over rounds) and early stopping.
+
+**How the federated system runs.** The server (Flower SuperLink) and every client (one Flower SuperNode per
+data source) are separate processes that exchange model weights only over gRPC; no image leaves its
+client. All processes run on one machine and the clients share its GPU in turn (a GPU lock), so this is a
+federated learning experiment on one host, not a measurement on physically separate devices. The network
+scenarios put each client in its own Docker container and shape its link with `tc netem` (delay,
+bandwidth, loss) to emulate real connections.
+
+**Communication cost (`comm_mb_round`).** Per round: the server sends the full FP32 model to every client
+(4 x 101.5 MB) plus every client uploads its update (4 x 101.5 MB without compression), so 812 MB. Upload
+compression changes only the upload: fp16 halves it (609.0 MB/round), int8 sends the update (trained minus
+global weights) as int8 with one FP32 scale per tensor (507.5 MB/round). `neck_head` freezes the backbone
+and sends only neck and head weights.
+
+**MultiKrum.** f = 1 (one assumed attacker, needs at least 2f + 3 = 5 clients). Each update gets a score =
+sum of squared distances to its n - f - 2 nearest other updates; the n - f = 4 updates with the lowest
+scores are averaged. Distances use learnable weights only (BatchNorm running statistics are left out
+because they differ strongly between camera domains). The algorithm does not know which client is the
+attacker; `selection.csv` logs which clients it kept in every round. Because it always drops f = 1 update,
+it drops an honest client when there is no attacker.
+
+**Attacks (security runs, client `mio_tcd_b`).** Sign-flip: the client sends its update with the sign
+reversed and multiplied by 10. Label-flip: car <-> truck and motorcycle <-> bus in its labels. Label-noise:
+50% of its boxes get a random wrong class.
+
+**Local-only baseline (59.50).** Each of the 4 clients trains alone for 60 epochs on its own data; each
+final model is evaluated on the same global validation set and the 4 mAP50 values are averaged
+(48.26, 67.34, 67.39, 55.03; `local_baseline_e60/summary.csv`). It is a mean of four models, not one model.
+
+**Class mapping to the 4 classes**
+
+| Source | car | motorcycle | bus | truck |
+|---|---|---|---|---|
+| UA-DETRAC | car, van | (none labelled) | bus | others |
+| MIO-TCD | car, work_van, pickup_truck | motorcycle | bus | single_unit_truck, articulated_truck |
+| COCO 2017 | car | motorcycle | bus | truck |
+| VisDrone2019 | car, van | motor | bus | truck |
+
+**Limitations**
+- One seed per experiment (seed 42), except the FedAvg baseline that is being repeated with seeds 43 and
+  44. Differences under about 1 point should not be read as real differences.
+- The independent test set comes from one source (UA-DETRAC official test sequences, separate from the
+  training sequences) and has no motorcycles; it does not show generalisation to the other three sources.
+- Network scenarios run 5 rounds each: they measure round time, not long-term accuracy.
+- Security runs use one attacker and 500 images per client, so their absolute mAP50 is lower than the
+  full-data runs and should only be compared with each other.
+
 ## Independent test set (UA-DETRAC test sequences)
 
 `images/test`: 2,397 images, all from the official UA-DETRAC test sequences (car 20,812 boxes, bus 2,199,
