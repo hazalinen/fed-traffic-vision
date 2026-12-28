@@ -45,7 +45,10 @@ each (only round time changes, see the network section). Security runs: 5 client
   below MultiKrum without an attack (80.32) and FedAvg without an attack (85.77). A
   label-flip update is produced by normal training, so its weights are not far from the others; distance-
   based defences catch large model-update attacks (sign-flip) but not this data-poisoning attack.
-- **Still running:** label-noise with MultiKrum, label-flip with FedAvg,
+  The same holds for label-noise: MultiKrum keeps the noisy client in 60 of 60 rounds, drops coco2017 and
+  reaches 78.21, below FedAvg with the same noisy client (83.25). Against data-quality attacks MultiKrum is
+  worse than no defence, because it removes an honest client and keeps the bad one.
+- **Still running:** label-flip with FedAvg,
   coordinate-wise median against sign-flip, 30% client dropout, and the batch-16 FedAvg baseline.
 
 | Method | mAP50 | mAP50-95 | Source |
@@ -230,6 +233,7 @@ the security runs are repeated as `*_v2`.
 | MultiKrum (distances on learnable weights), no attack; keeps 4 of 5 honest clients every round | 0.8032 | 0.8036 | 0.6113 | `sec_multikrum_clean_v3/rounds.csv`, `selection.csv` |
 | FedAvg, label-noise on mio_tcd_b (50% of its boxes get a random wrong class) | 0.8325 | 0.8326 | 0.6377 | `sec_fedavg_labelnoise_v2/rounds.csv` |
 | MultiKrum, label-flip on mio_tcd_b (car <-> truck, motorcycle <-> bus); attacker kept in 60/60 rounds, honest coco2017 dropped in 60/60 | 0.7422 | 0.7459 | 0.5646 | `sec_multikrum_labelflip_v3/rounds.csv`, `selection.csv` |
+| MultiKrum, label-noise on mio_tcd_b (50% of its boxes get a random wrong class); attacker kept in 60/60 rounds, honest coco2017 dropped in 60/60 | 0.7821 | 0.7793 | 0.5916 | `sec_multikrum_labelnoise_v3/rounds.csv`, `selection.csv` |
 
 ### v1 (invalid, kept for the record)
 
