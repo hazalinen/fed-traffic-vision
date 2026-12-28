@@ -71,7 +71,7 @@ UA-DETRAC has no motorcycle labels, hence 0.0 for that class.
 | Optimizer | SGD, lr0 0.01 (chosen by Ultralytics `optimizer=auto`), cosine decay | SGD, lr0 0.01, momentum 0.937, linear decay to 0.0001 over the rounds |
 | Augmentation and loss gains | mosaic 1.0, mixup 0.15, copy-paste 0.25, scale 0.6, hsv-v 0.5, cls 0.8, box 7.5 | same values |
 | Data | all four sources pooled | each client trains only on its own source |
-| Seed | 42 | 42 (43 and 44 in progress) |
+| Seed | 42 | 42 (repeats with 43 and 44 planned) |
 
 Differences that remain: batch size of the main run (4 vs 16; `fedavg_r60_s43` repeats it with 16),
 learning-rate schedule (cosine vs linear over rounds) and early stopping.
@@ -96,8 +96,8 @@ because they differ strongly between camera domains). The algorithm does not kno
 attacker; `selection.csv` logs which clients it kept in every round. Because it always drops f = 1 update,
 it drops an honest client when there is no attacker.
 
-**Attacks (security runs, client `mio_tcd_b`).** Sign-flip: the client sends its update with the sign
-reversed and multiplied by 10. Label-flip: car <-> truck and motorcycle <-> bus in its labels. Label-noise:
+**Attacks (security runs, client `mio_tcd_b`).** Sign-flip: the client sends global - 10 x (its update), so it pushes the
+model the wrong way (learnable weights only). Label-flip: car <-> truck and motorcycle <-> bus in its labels. Label-noise:
 50% of its boxes get a random wrong class.
 
 **Local-only baseline (59.50).** Each of the 4 clients trains alone for 60 epochs on its own data; each
@@ -114,7 +114,7 @@ final model is evaluated on the same global validation set and the 4 mAP50 value
 | VisDrone2019 | car, van | motor | bus | truck |
 
 **Limitations**
-- One seed per experiment (seed 42), except the FedAvg baseline that is being repeated with seeds 43 and
+- One seed per experiment (seed 42), except the FedAvg baseline, which is planned to be repeated with seeds 43 and
   44. Differences under about 1 point should not be read as real differences.
 - The independent test set comes from one source (UA-DETRAC official test sequences, separate from the
   training sequences) and has no motorcycles; it does not show generalisation to the other three sources.
