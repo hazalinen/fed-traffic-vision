@@ -2,7 +2,13 @@
 
 ## Summary (status 28 December 2026)
 
-All numbers are mAP50 on the same global validation set (1,535 images, 4 classes).
+All numbers are mAP50 on the same global **validation** set (1,535 images, 4 classes). They are not an
+independent test result: the centralized checkpoint (`best.pt`, best validation epoch) and the training
+recipe were chosen on this set. Federated numbers are the round-60 model (or the last-10-round mean), not a
+best round, but they share the recipe. Differences of about 1 point (for example IID 93.05 vs. centralized
+92.59) are therefore not evidence that one is better. All finished models are evaluated once on the
+held-out test split (`images/test`, not used by any run) with `notebooks/15_test_degerlendirme.ipynb`;
+those numbers will be added here.
 Setup: YOLO11l (COCO-pretrained), Flower, 4 clients (one per dataset: UA-DETRAC, MIO-TCD, COCO 2017,
 VisDrone2019), 60 rounds x 1 local epoch per round, unless stated otherwise. Network scenarios: 5 rounds
 each (only round time changes, see the network section). Security runs: 5 clients (MIO-TCD split in two), 500 images per client, 60 rounds.
@@ -12,7 +18,8 @@ each (only round time changes, see the network section). Security runs: 5 client
   90.80 with an unweighted average (batch 16), so federation recovers most of the centralized accuracy
   without sharing any image.
 - **Data heterogeneity.** With IID data (`mix1`, 93.05) or half-IID data (`mix05`, 93.47) FedAvg matches
-  the centralized model. The gap to centralized comes from non-IID data, not from federation itself.
+  the centralized model (on validation; see the note above). The gap to centralized comes from non-IID
+  data, not from federation itself.
 - **Communication.** int8 upload cuts traffic per round by 37.5% (812 to 507.5 MB) at 89.64; fp16 and
   training/sending only neck + head cut it by about 25% at 89.81 and 90.78. The cost in accuracy is
   measured against the uncompressed batch-16 FedAvg run (`fedavg_r60_s43`), which is still running.
