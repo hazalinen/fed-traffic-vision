@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import contextlib
 import copy
-import fcntl
 import os
 import tempfile
 import time
@@ -187,13 +186,38 @@ def gpu_lock(lock_file: str | None):
     Path(lock_file).parent.mkdir(parents=True, exist_ok=True)
     with open(lock_file, "a+") as handle:
         t0 = time.time()
-        fcntl.flock(handle, fcntl.LOCK_EX)
+        _lock(handle)
         print(f"[gpu-lock] acquired after {time.time() - t0:.1f}s", flush=True)
         try:
             yield
         finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+            _unlock(handle)
             print("[gpu-lock] released", flush=True)
+
+
+if os.name == "nt":  # Windows (lab machine without Docker): lock the first byte of the file
+    import msvcrt
+
+    def _lock(handle) -> None:
+        while True:
+            handle.seek(0)
+            try:
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                return
+            except OSError:
+                time.sleep(1.0)
+
+    def _unlock(handle) -> None:
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+else:
+    import fcntl
+
+    def _lock(handle) -> None:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+
+    def _unlock(handle) -> None:
+        fcntl.flock(handle, fcntl.LOCK_UN)
 
 
 def default_device() -> str:
