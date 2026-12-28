@@ -73,8 +73,10 @@ four sources. mAP is the mean over the three classes present.
 
 - `best.pt` and `last.pt` are within 0.1 point, so choosing the checkpoint on the validation set did not
   inflate the centralized result.
-- The ranking of the security runs is the same as on validation (MultiKrum with attacker > FedAvg clean >
-  MultiKrum clean). Almost all of the gap comes from the truck class; car and bus are equal.
+- The security runs are within 1.6 points of each other on test (on validation: 85.77 / 80.32 / 82.86).
+  MultiKrum without an attack is again the lowest. Almost all of the differences come from the truck
+  class; car and bus are equal. On this single-source test set the 5.5-point MultiKrum cost seen on
+  validation shrinks to 0.9 points, so most of that cost is on the other sources.
 - The security runs train on a 500-image subset per client, so they are not comparable to the centralized
   model. The full-data FL models (main FedAvg, non-IID, compression) are evaluated next.
 
