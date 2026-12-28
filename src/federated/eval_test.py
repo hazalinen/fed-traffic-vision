@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import os
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -44,6 +46,7 @@ def evaluate(path: str, data_yaml: Path, imgsz: int, batch: int, device) -> dict
     from ultralytics import YOLO
 
     m = YOLO(path).val(data=str(data_yaml), split="val", imgsz=imgsz, batch=batch, device=device,
+                       conf=0.001, iou=0.7,
                        plots=False, verbose=False, project="/tmp/eval_test", name="run", exist_ok=True)
     box = m.box
     row = {"map50": float(box.map50), "map50_95": float(box.map),
@@ -74,8 +77,14 @@ def main() -> None:
 
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    fields = ["model", "path", "test_images", "map50", "map50_95", "precision", "recall",
+    import ultralytics
+    fields = ["model", "path", "file_mtime", "test_images", "test_sources", "test_boxes", "imgsz", "batch",
+              "conf", "iou", "ultralytics", "map50", "map50_95", "precision", "recall",
               *[f"ap50_{c}" for c in CLASSES]]
+    # same images, class map (CLASSES) and settings for every model; conf/iou = Ultralytics val defaults
+    common = {"test_images": n_test, "test_sources": json.dumps(comp.get("sources", {})),
+              "test_boxes": json.dumps(comp.get("boxes", {})), "imgsz": a.imgsz, "batch": a.batch,
+              "conf": 0.001, "iou": 0.7, "ultralytics": ultralytics.__version__}
     new = not out.exists()
     with open(out, "a", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=fields)
@@ -87,7 +96,8 @@ def main() -> None:
                 print(f"SKIP {name}: file not found ({path})")
                 continue
             r = evaluate(path, data_yaml, a.imgsz, a.batch, a.device)
-            w.writerow({"model": name, "path": path, "test_images": n_test, **r})
+            mtime = time.strftime("%Y-%m-%d %H:%M", time.localtime(os.path.getmtime(path)))
+            w.writerow({"model": name, "path": path, "file_mtime": mtime, **common, **r})
             f.flush()
             print(f"{name}: mAP50 {r['map50']:.4f} | mAP50-95 {r['map50_95']:.4f}")
     print(f"written: {out}")
