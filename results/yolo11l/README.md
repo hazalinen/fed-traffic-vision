@@ -3,6 +3,9 @@
 ## Summary (status 28 December 2026)
 
 All numbers are mAP50 on the same global validation set (1,535 images, 4 classes).
+Setup: YOLO11l (COCO-pretrained), Flower, 4 clients (one per dataset: UA-DETRAC, MIO-TCD, COCO 2017,
+VisDrone2019), 60 rounds x 1 local epoch per round, unless stated otherwise. Network scenarios: 5 rounds
+each. Security runs: 5 clients (MIO-TCD split in two), 500 images per client, 60 rounds.
 
 - **Federated vs. centralized vs. local.** Centralized training reaches 92.59. Clients training alone
   reach only 59.50 on average. FedAvg on the natural (non-IID) client split reaches 88.17 (batch 4) and
