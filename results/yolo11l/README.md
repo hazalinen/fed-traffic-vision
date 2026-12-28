@@ -28,9 +28,12 @@ each (only round time changes, see the network section). Security runs: 5 client
   client (straggler) doubles the round time (+99%), because FedAvg waits for the slowest client.
 - **Security (5 clients, one attacker).** A sign-flip attacker (x10) collapses plain FedAvg (mAP50 near 0).
   MultiKrum excludes the attacker in 60 of 60 rounds and keeps 82.86 (last-10 mean), against 85.77 for
-  FedAvg without an attack. A MultiKrum run without an attack (running) shows whether this ~3-point
-  gap is the cost of MultiKrum itself: it always drops one client, honest or not.
-- **Still running:** MultiKrum without attack, label-noise and label-flip attacks (FedAvg and MultiKrum),
+  FedAvg without an attack. Without an attack MultiKrum reaches 80.32: it must drop one client every
+  round, so it drops an honest one, most likely the client whose data differs most from the others. With
+  the attacker present it drops the attacker instead and keeps all honest clients, which is why the
+  attacked run is higher. MultiKrum protects fully against this attack but costs 5.5 points when there is
+  no attacker.
+- **Still running:** label-noise and label-flip attacks (FedAvg and MultiKrum),
   coordinate-wise median against sign-flip, 30% client dropout, and the batch-16 FedAvg baseline.
 
 | Method | mAP50 | mAP50-95 | Source |
@@ -101,6 +104,7 @@ the security runs are repeated as `*_v2`.
 | FedAvg, no attack | 0.8577 | 0.8594 | 0.6577 | `sec_fedavg_clean_v2/rounds.csv` |
 | FedAvg, sign-flip x10 on mio_tcd_b (stopped at round 20, T4 batch 8; collapsed, round-1 mAP50 0.1183, round 17 0.0000) | 0.0490 | 0.0144 (r20) | 0.0103 (r20) | `sec_fedavg_signflip_v2/rounds.csv` |
 | MultiKrum (distances on learnable weights), sign-flip x10 on mio_tcd_b; attacker excluded in 60/60 rounds | 0.8286 | 0.8317 | 0.6310 | `sec_multikrum_signflip_v3/rounds.csv`, `selection.csv` |
+| MultiKrum (distances on learnable weights), no attack; keeps 4 of 5 honest clients every round | 0.8032 | 0.8036 | 0.6113 | Colab output (rounds.csv not yet added) |
 
 ### v1 (invalid, kept for the record)
 
