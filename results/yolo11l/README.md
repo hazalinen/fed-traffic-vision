@@ -6,6 +6,7 @@
 | FedAvg, 60 rounds x 1 local epoch, seed 42 (batch 4, RTX 3060 Ti) | 0.8817 | 0.6794 | `fedavg_r60_s42/rounds.csv` |
 | FedAvg IID (`noniid/mix1`), 60 rounds, seed 42 (batch 16, Colab L4) | 0.9305 | 0.7313 | `noniid_mix1/rounds.csv` |
 | FedAvg half IID (`noniid/mix05`), 60 rounds, seed 42 (batch 16, Colab L4); last-10 mean 0.9350 | 0.9347 | 0.7310 | `noniid_mix05/rounds.csv` |
+| FedAvg non-IID, unweighted average (`noniid/mix0_unweighted`, every client counts equally), 60 rounds, seed 42 (batch 16, Colab L4); last-10 mean 0.9062 | 0.9080 | 0.7079 | `noniid_mix0_unweighted/rounds.csv` |
 | FedAvg + int8 upload compression (`compression/int8`), 60 rounds, seed 42 (batch 16, Colab L4); 507.5 MB/round vs 812 MB | 0.8964 | 0.6978 | `compression_int8/rounds.csv` |
 | FedAvg + fp16 upload (`compression/fp16`), 60 rounds, seed 42 (batch 16, Colab L4); 609.0 MB/round vs 812 MB | 0.8981 | 0.6999 | `compression_fp16/rounds.csv` |
 | FedAvg, only neck + head trained and sent (`compression/neck_head`), 60 rounds, seed 42 (batch 16, Colab L4); 606.2 MB/round vs 812 MB, ~360 s/round vs ~500 s; last-10 mean 0.9058 | 0.9078 | 0.7014 | `compression_neck_head/rounds.csv` |
