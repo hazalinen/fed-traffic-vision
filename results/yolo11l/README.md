@@ -63,7 +63,8 @@ UA-DETRAC has no motorcycle labels, hence 0.0 for that class.
 `images/test`: 2,397 images, all from the official UA-DETRAC test sequences (car 20,812 boxes, bus 2,199,
 truck 628, motorcycle 0). No run used it for training, validation or model selection; each model is
 evaluated once (imgsz 800, conf 0.001, IoU 0.7, Ultralytics 8.4.239). Metadata count = file count, test-set
-SHA-256 `3a914c723f27aa77...` (every team member's CSV must show the same value). Because the set comes
+SHA-256 `3a914c723f27aa77548db23e0bf557849c1c9a9af8e79b1e850574d83ea92170` (checked: identical in the
+CSVs of all three team members who ran the evaluation). Because the set comes
 from one source and has no motorcycles, it measures generalisation to unseen UA-DETRAC scenes, not to all
 four sources. mAP is the mean over the three classes present.
 
