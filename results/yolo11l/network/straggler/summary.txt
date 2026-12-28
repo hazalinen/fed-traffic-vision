@@ -1,0 +1,7 @@
+scenario=straggler
+rounds=5
+batch=4
+round_seconds=1613.3,1584.0,1586.7,1581.0,1590.0
+mean_round_seconds_from_round2=1585.4
+comm_mb_round=812.04
+last_map50=0.85207

@@ -15,6 +15,26 @@ Local baseline: each client trains alone for 60 epochs, no early stopping; `last
 model), `best` = best validation epoch (an early epoch, mostly COCO-pretrained knowledge).
 UA-DETRAC has no motorcycle labels, hence 0.0 for that class.
 
+## Network scenarios (Docker + tc netem, 4 clients, 5 rounds, batch 4, RTX 3060 Ti)
+
+Each client container gets a `tc netem` rule on its network interface (applied rules are logged in the
+`qdisc-active-*` files of each run). Round time is the mean of rounds 2-5 (round 1 includes start-up).
+101.5 MB model, 812 MB traffic per round for all scenarios. Accuracy after 5 rounds is the same within
+noise (0.846-0.853): the network changes only how long a round takes, not what the model learns.
+
+| Scenario | Network condition | Round time (s) | vs baseline | mAP50 (r5) | mAP50-95 (r5) |
+|---|---|---|---|---|---|
+| `baseline` | none | 795 | +0% | 0.8502 | 0.6431 |
+| `delay100` | 100 ms ±20 ms delay, all clients | 1011 | +27% | 0.8528 | 0.6444 |
+| `delay300` | 300 ms delay, all clients | 1228 | +54% | 0.8513 | 0.6437 |
+| `rate20` | 20 Mbit/s bandwidth, all clients | 932 | +17% | 0.8523 | 0.6452 |
+| `rate5` | 5 Mbit/s bandwidth, all clients | 940 | +18% | 0.8459 | 0.6404 |
+| `lossy` | 100 ms delay + 2% packet loss, all clients | 1242 | +56% | 0.8517 | 0.6423 |
+| `straggler` | 500 ms delay + 2 Mbit/s, visdrone2019 only | 1585 | +99% | 0.8521 | 0.6446 |
+
+Source: `network/<scenario>/rounds.csv`, `summary.txt`. The straggler scenario is the slowest: FedAvg waits
+for the slowest client every round, so one slow client slows everyone (+99%).
+
 ## Client robustness (5 clients, MIO-TCD split in two, 500 images per client, 60 rounds)
 
 Compare runs by the mean of the last 10 rounds (single rounds swing about ±1 point with this little data).
