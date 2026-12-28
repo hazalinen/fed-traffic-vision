@@ -28,6 +28,7 @@ from flwr.app import Context, Message, MetricRecord, RecordDict
 from flwr.clientapp import ClientApp
 
 from fedtraffic.task import (
+    client_code,
     relative_change,
     arrays_nbytes,
     arrays_to_model,
@@ -132,6 +133,7 @@ def train(msg: Message, context: Context) -> Message:
         "attacker": 1.0 if attack != "none" else 0.0,  # ground truth for the Krum selection log
         "train-seconds": train_seconds,
         "upload-bytes": float(upload_bytes),
+        "client-code": client_code(client_id),  # which client this is (Krum selection log)
     })
     content = RecordDict({"arrays": arrays, "metrics": metrics})
     return Message(content=content, reply_to=msg)

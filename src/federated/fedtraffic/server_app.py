@@ -34,6 +34,7 @@ from flwr.serverapp.strategy.strategy_utils import aggregate_arrayrecords
 import numpy as np
 
 from fedtraffic.task import (
+    client_name,
     relative_change,
     arrays_nbytes,
     arrays_to_model,
@@ -88,25 +89,29 @@ class LoggedMultiKrum(MultiKrum):
             contents = [m.content for m in valid]
             selected = select_multikrum_weights(contents, self.num_malicious_nodes, self.num_nodes_to_select)
             kept = {id(c) for c in selected}
-            flags = []
+            flags, names = [], []
             for c in contents:
                 mr = next(iter(c.metric_records.values()))
                 flags.append(float(mr["attacker"]) if "attacker" in mr else 0.0)
+                names.append(client_name(mr["client-code"]) if "client-code" in mr else "unknown")
             row = {
                 "round": server_round + self.offset,
                 "replies": len(contents),
                 "selected": len(kept),
                 "attackers_in_replies": int(sum(flags)),
                 "attackers_selected": int(sum(f for c, f in zip(contents, flags) if id(c) in kept)),
+                "dropped": ";".join(sorted(n for c, n in zip(contents, names) if id(c) not in kept)),
             }
             new = not self.log_path.exists()
+            if not new and "dropped" not in self.log_path.read_text(encoding="utf-8").split("\n", 1)[0]:
+                row.pop("dropped")  # resumed run whose log was started without this column
             with open(self.log_path, "a", newline="", encoding="utf-8") as f:
                 w = csv.DictWriter(f, fieldnames=list(row))
                 if new:
                     w.writeheader()
                 w.writerow(row)
             print(f"[server] krum round {row['round']}: kept {row['selected']}/{row['replies']}, "
-                  f"attackers kept {row['attackers_selected']}/{row['attackers_in_replies']}", flush=True)
+                  f"attackers kept {row['attackers_selected']}/{row['attackers_in_replies']}, dropped {row.get('dropped', '?')}", flush=True)
             arrays = aggregate_arrayrecords(selected, self.weighted_by_key)
             metrics = self.train_metrics_aggr_fn(selected, self.weighted_by_key)
             return arrays, metrics

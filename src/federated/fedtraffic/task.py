@@ -159,6 +159,20 @@ def save_checkpoint(model: torch.nn.Module, path: Path) -> Path:
     return path
 
 
+# Client names, sent as an index in the train reply so the server can log which client Krum dropped
+# (MetricRecord holds numbers only). Unknown names get -1.
+CLIENT_NAMES = ("ua_detrac", "mio_tcd", "mio_tcd_a", "mio_tcd_b", "coco2017", "visdrone2019")
+
+
+def client_code(name: str) -> float:
+    return float(CLIENT_NAMES.index(name)) if name in CLIENT_NAMES else -1.0
+
+
+def client_name(code: float) -> str:
+    i = int(code)
+    return CLIENT_NAMES[i] if 0 <= i < len(CLIENT_NAMES) else "unknown"
+
+
 # --------------------------------------------------------------------------- GPU lock
 @contextlib.contextmanager
 def gpu_lock(lock_file: str | None):
