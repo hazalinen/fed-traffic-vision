@@ -73,6 +73,9 @@ four sources. mAP is the mean over the three classes present.
 | Centralized `last.pt` (epoch 60) | 0.9625 | 0.7944 | 0.9635 | 0.9756 | 0.9486 |
 | **FedAvg, 4 clients, full data, round 60 (`fedavg_r60_s42`, batch 4)** | **0.9586** | **0.7792** | 0.9675 | 0.9815 | 0.9267 |
 | FedAvg half IID (`noniid_mix05`), batch 16 | 0.9599 | 0.7990 | – | – | – |
+| FedAvg + int8 upload (`comp_int8`), batch 16 | 0.9384 | 0.7788 | 0.9630 | 0.9770 | 0.8751 |
+| FedAvg + fp16 upload (`comp_fp16`), batch 16 | 0.9419 | 0.7778 | 0.9631 | 0.9795 | 0.8830 |
+| FedAvg, only neck + head sent (`transfer_neck_head`), batch 16 | 0.9240 | 0.7624 | 0.9609 | 0.9710 | 0.8401 |
 | FedAvg non-IID, unweighted average (`noniid_mix0_unweighted`), batch 16 | 0.9534 | 0.7856 | – | – | – |
 | Security, FedAvg no attack (5 clients, 500 img/client) | 0.9179 | 0.7575 | 0.9591 | 0.9797 | 0.8150 |
 | Security, MultiKrum no attack | 0.9093 | 0.7489 | 0.9596 | 0.9799 | 0.7883 |
@@ -93,6 +96,10 @@ four sources. mAP is the mean over the three classes present.
   16); the batch-16 run `fedavg_r60_s43` will show how much of the remaining gap is due to that.
 - Half-IID data (`noniid_mix05`) reaches 95.99, the same as centralized `best.pt` within 0.2 points
   (mAP50-95 79.90 vs 79.48). The unweighted non-IID average is 0.5 points below the weighted FedAvg.
+- Compression models (evaluated with batch 8 on a T4; same test SHA-256): int8 93.84, fp16 94.19, neck + head
+  92.40. Car and bus stay at 96-98; the loss is in truck (84-88 vs 92.7 for the main FedAvg model). On
+  validation these runs were above the main FedAvg run (89.6-90.8 vs 88.2), on test they are 1.7-3.5 points
+  below it; the batch-16 uncompressed run `fedavg_r60_s43` is the proper reference for them.
 - Label-noise on one client has no visible effect on test (91.97 vs 91.79 without attack).
 - The security runs train on a 500-image subset per client, so they are not comparable to the centralized
   model. The other full-data FL models (non-IID, compression) are evaluated next.
