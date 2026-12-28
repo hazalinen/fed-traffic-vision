@@ -1,5 +1,28 @@
 # YOLO11l federated learning results (v6 data, 800 px, 1,535-image global val)
 
+## Summary (status 28 December 2026)
+
+All numbers are mAP50 on the same global validation set (1,535 images, 4 classes).
+
+- **Federated vs. centralized vs. local.** Centralized training reaches 92.59. Clients training alone
+  reach only 59.50 on average. FedAvg on the natural (non-IID) client split reaches 88.17 (batch 4) and
+  90.80 with an unweighted average (batch 16), so federation recovers most of the centralized accuracy
+  without sharing any image.
+- **Data heterogeneity.** With IID data (`mix1`, 93.05) or half-IID data (`mix05`, 93.47) FedAvg matches
+  the centralized model. The gap to centralized comes from non-IID data, not from federation itself.
+- **Communication.** int8 upload cuts traffic per round by 37.5% (812 to 507.5 MB) at 89.64; fp16 and
+  training/sending only neck + head cut it by about 25% at 89.81 and 90.78. The cost in accuracy is
+  measured against the uncompressed batch-16 FedAvg run (`fedavg_r60_s43`), which is still running.
+- **Network conditions (Docker + tc netem).** Delay, bandwidth limits and 2% packet loss do not change
+  accuracy (84.6-85.3 after 5 rounds for all 7 scenarios); they make each round 17-56% slower. One slow
+  client (straggler) doubles the round time (+99%), because FedAvg waits for the slowest client.
+- **Security (5 clients, one attacker).** A sign-flip attacker (x10) collapses plain FedAvg (mAP50 near 0).
+  MultiKrum excludes the attacker in 60 of 60 rounds and keeps 82.86 (last-10 mean), against 85.77 for
+  FedAvg without an attack. A MultiKrum run without an attack (running) shows whether this ~3-point
+  gap is the cost of MultiKrum itself: it always drops one client, honest or not.
+- **Still running:** MultiKrum without attack, label-noise and label-flip attacks (FedAvg and MultiKrum),
+  coordinate-wise median against sign-flip, 30% client dropout, and the batch-16 FedAvg baseline.
+
 | Method | mAP50 | mAP50-95 | Source |
 |---|---|---|---|
 | Centralized (notebook 06, 60 epochs) | 0.9259 | 0.7324 | notebook 06 |
