@@ -5,7 +5,7 @@
 All numbers are mAP50 on the same global validation set (1,535 images, 4 classes).
 Setup: YOLO11l (COCO-pretrained), Flower, 4 clients (one per dataset: UA-DETRAC, MIO-TCD, COCO 2017,
 VisDrone2019), 60 rounds x 1 local epoch per round, unless stated otherwise. Network scenarios: 5 rounds
-each. Security runs: 5 clients (MIO-TCD split in two), 500 images per client, 60 rounds.
+each (only round time changes, see the network section). Security runs: 5 clients (MIO-TCD split in two), 500 images per client, 60 rounds.
 
 - **Federated vs. centralized vs. local.** Centralized training reaches 92.59. Clients training alone
   reach only 59.50 on average. FedAvg on the natural (non-IID) client split reaches 88.17 (batch 4) and
@@ -58,6 +58,17 @@ noise (0.846-0.853): the network changes only how long a round takes, not what t
 | `rate5` | 5 Mbit/s bandwidth, all clients | 940 | +18% | 0.8459 | 0.6404 |
 | `lossy` | 100 ms delay + 2% packet loss, all clients | 1242 | +56% | 0.8517 | 0.6423 |
 | `straggler` | 500 ms delay + 2 Mbit/s, visdrone2019 only | 1585 | +99% | 0.8521 | 0.6446 |
+
+**Why 5 rounds and not 60.** These runs measure how the network changes the time of a round; the
+learning itself is the same as in the 60-round FedAvg run. Flower sends the model over gRPC/TCP, and TCP
+retransmits lost or delayed packets, so every client receives the same model bytes in every scenario:
+delay, bandwidth and loss change only *when* the update arrives, not *what* arrives. This is visible in
+the table (mAP50 after 5 rounds within 0.846-0.853 for all scenarios, the same curve as the baseline). The
+round time is stable from round 2 on (for example baseline 793-803 s, straggler 1581-1590 s), so 4
+measured rounds give the mean. 60 rounds for all 7 scenarios would take about 135 hours on the one local
+GPU (RTX 3060 Ti) for no new information; the 5-round set took 11.3 hours. Losing clients (which does
+change what the model learns) is tested separately with 60 rounds in `network/dropout_p30` (30% of
+clients drop out of a round at random).
 
 Source: `network/<scenario>/rounds.csv`, `summary.txt`. The straggler scenario is the slowest: FedAvg waits
 for the slowest client every round, so one slow client slows everyone (+99%).
