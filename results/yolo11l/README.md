@@ -89,6 +89,9 @@ four sources. mAP is the mean over the three classes present.
   16); the batch-16 run `fedavg_r60_s43` will show how much of the remaining gap is due to that.
 - Half-IID data (`noniid_mix05`) reaches 95.99, the same as centralized `best.pt` within 0.2 points
   (mAP50-95 79.90 vs 79.48). The unweighted non-IID average is 0.5 points below the weighted FedAvg.
+- IID (`noniid_mix1`) is not on the test set: the run finished (validation 93.05 at round 60), but its
+  `final_model.pt` could not be written because Google Drive was full. Half-IID (`noniid_mix05`) covers
+  the IID side on test.
 - Label-noise on one client has no visible effect on test (91.97 vs 91.79 without attack).
 - The security runs train on a 500-image subset per client, so they are not comparable to the centralized
   model. The other full-data FL models (non-IID, compression) are evaluated next.
