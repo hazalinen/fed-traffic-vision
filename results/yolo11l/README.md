@@ -68,9 +68,12 @@ four sources. mAP is the mean over the three classes present.
 | Centralized `best.pt` (best validation epoch) | 0.9614 | 0.7948 | 0.9638 | 0.9757 | 0.9445 |
 | Centralized `last.pt` (epoch 60) | 0.9625 | 0.7944 | 0.9635 | 0.9756 | 0.9486 |
 | **FedAvg, 4 clients, full data, round 60 (`fedavg_r60_s42`, batch 4)** | **0.9586** | **0.7792** | 0.9675 | 0.9815 | 0.9267 |
+| FedAvg half IID (`noniid_mix05`), batch 16 | 0.9599 | 0.7990 | – | – | – |
+| FedAvg non-IID, unweighted average (`noniid_mix0_unweighted`), batch 16 | 0.9534 | 0.7856 | – | – | – |
 | Security, FedAvg no attack (5 clients, 500 img/client) | 0.9179 | 0.7575 | 0.9591 | 0.9797 | 0.8150 |
 | Security, MultiKrum no attack | 0.9093 | 0.7489 | 0.9596 | 0.9799 | 0.7883 |
 | Security, MultiKrum vs sign-flip x10 | 0.9255 | 0.7620 | 0.9601 | 0.9721 | 0.8442 |
+| Security, FedAvg vs label-noise (50% wrong classes on one client) | 0.9197 | 0.7550 | – | – | – |
 
 - `best.pt` and `last.pt` are within 0.1 point, so choosing the checkpoint on the validation set did not
   inflate the centralized result.
@@ -84,6 +87,9 @@ four sources. mAP is the mean over the three classes present.
   class, is 1.8 points lower. On validation the gap was 4.4 points (88.17 vs 92.59), so on unseen
   UA-DETRAC scenes FedAvg comes close to centralized training. It was trained with batch 4 (centralized:
   16); the batch-16 run `fedavg_r60_s43` will show how much of the remaining gap is due to that.
+- Half-IID data (`noniid_mix05`) reaches 95.99, the same as centralized `best.pt` within 0.2 points
+  (mAP50-95 79.90 vs 79.48). The unweighted non-IID average is 0.5 points below the weighted FedAvg.
+- Label-noise on one client has no visible effect on test (91.97 vs 91.79 without attack).
 - The security runs train on a 500-image subset per client, so they are not comparable to the centralized
   model. The other full-data FL models (non-IID, compression) are evaluated next.
 
