@@ -34,6 +34,9 @@ noise (0.846-0.853): the network changes only how long a round takes, not what t
 
 Source: `network/<scenario>/rounds.csv`, `summary.txt`. The straggler scenario is the slowest: FedAvg waits
 for the slowest client every round, so one slow client slows everyone (+99%).
+netem limits only the client's outgoing traffic (the upload). Expected extra upload time for 101.5 MB is
+~41 s at 20 Mbit/s and ~162 s at 5 Mbit/s; `rate5` matches (+145 s). `rate20` rounds 2-3 were slow for another
+reason (1122 s, 920 s); rounds 4-5 (834 s, 851 s, +6%) fit the expectation.
 
 ## Client robustness (5 clients, MIO-TCD split in two, 500 images per client, 60 rounds)
 
