@@ -17,6 +17,10 @@ each (only round time changes, see the network section). Security runs: 5 client
   reach only 59.50 on average. FedAvg on the natural (non-IID) client split reaches 88.17 (batch 4) and
   90.80 with an unweighted average (batch 16), so federation recovers most of the centralized accuracy
   without sharing any image.
+- **Independent test set (UA-DETRAC test videos, never used in training or selection).** Centralized
+  96.14, FedAvg (non-IID, 4 clients) 95.86, half-IID FedAvg 95.99: on unseen data the federated models are
+  within 0.3 points of centralized. `best.pt` and `last.pt` give the same result, so selecting the
+  checkpoint on validation did not inflate it. The test set has one source and no motorcycles (see below).
 - **Data heterogeneity.** With IID data (`mix1`, 93.05) or half-IID data (`mix05`, 93.47) FedAvg matches
   the centralized model (on validation; see the note above). The gap to centralized comes from non-IID
   data, not from federation itself.
