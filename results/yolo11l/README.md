@@ -41,7 +41,8 @@ each (only round time changes, see the network section). Security runs: 5 client
   (last-10 mean, -2.5 points). Training does not collapse: the four honest clients outweigh the noisy one.
 - **Label-flip attack against MultiKrum.** MultiKrum does not detect a client that trains on swapped
   labels: it keeps the attacker in 60 of 60 rounds and drops the honest coco2017 client instead, reaching
-  74.22 (last-10 mean), below MultiKrum without an attack (80.32) and FedAvg without an attack (85.77). A
+  74.22 (last-10 mean; it peaks at 79.79 in round 15 and then declines as the flipped labels accumulate),
+  below MultiKrum without an attack (80.32) and FedAvg without an attack (85.77). A
   label-flip update is produced by normal training, so its weights are not far from the others; distance-
   based defences catch large model-update attacks (sign-flip) but not this data-poisoning attack.
 - **Still running:** label-noise with MultiKrum, label-flip with FedAvg,
@@ -228,7 +229,7 @@ the security runs are repeated as `*_v2`.
 | MultiKrum (distances on learnable weights), sign-flip x10 on mio_tcd_b; attacker excluded in 60/60 rounds | 0.8286 | 0.8317 | 0.6310 | `sec_multikrum_signflip_v3/rounds.csv`, `selection.csv` |
 | MultiKrum (distances on learnable weights), no attack; keeps 4 of 5 honest clients every round | 0.8032 | 0.8036 | 0.6113 | `sec_multikrum_clean_v3/rounds.csv`, `selection.csv` |
 | FedAvg, label-noise on mio_tcd_b (50% of its boxes get a random wrong class) | 0.8325 | 0.8326 | 0.6377 | `sec_fedavg_labelnoise_v2/rounds.csv` |
-| MultiKrum, label-flip on mio_tcd_b (car <-> truck, motorcycle <-> bus); attacker kept in 60/60 rounds, honest coco2017 dropped in 60/60 | 0.7422 | 0.7459 | 0.5646 | Colab log of `sec_multikrum_labelflip_v3` (rounds.csv, selection.csv to be added) |
+| MultiKrum, label-flip on mio_tcd_b (car <-> truck, motorcycle <-> bus); attacker kept in 60/60 rounds, honest coco2017 dropped in 60/60 | 0.7422 | 0.7459 | 0.5646 | `sec_multikrum_labelflip_v3/rounds.csv`, `selection.csv` |
 
 ### v1 (invalid, kept for the record)
 
