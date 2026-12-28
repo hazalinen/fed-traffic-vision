@@ -67,7 +67,7 @@ four sources. mAP is the mean over the three classes present.
 |---|---|---|---|---|---|
 | Centralized `best.pt` (best validation epoch) | 0.9614 | 0.7948 | 0.9638 | 0.9757 | 0.9445 |
 | Centralized `last.pt` (epoch 60) | 0.9625 | 0.7944 | 0.9635 | 0.9756 | 0.9486 |
-| **FedAvg, 4 clients, full data, round 60 (`fedavg_r60_s42`, batch 4)** | **0.9586** | **0.7792** | – | – | – |
+| **FedAvg, 4 clients, full data, round 60 (`fedavg_r60_s42`, batch 4)** | **0.9586** | **0.7792** | 0.9675 | 0.9815 | 0.9267 |
 | Security, FedAvg no attack (5 clients, 500 img/client) | 0.9179 | 0.7575 | 0.9591 | 0.9797 | 0.8150 |
 | Security, MultiKrum no attack | 0.9093 | 0.7489 | 0.9596 | 0.9799 | 0.7883 |
 | Security, MultiKrum vs sign-flip x10 | 0.9255 | 0.7620 | 0.9601 | 0.9721 | 0.8442 |
@@ -80,7 +80,8 @@ four sources. mAP is the mean over the three classes present.
   validation shrinks to 0.9 points, so most of that cost is on the other sources.
 - **Main result:** the federated model (data never leaves the clients) reaches 95.86 mAP50 on the
   independent test set, 0.3-0.4 points below the centralized model (96.14 / 96.25); mAP50-95 is 1.5
-  points lower (77.92 vs 79.48). On validation the gap was 4.4 points (88.17 vs 92.59), so on unseen
+  points lower (77.92 vs 79.48). Car and bus are slightly higher than centralized; truck, the rarest
+  class, is 1.8 points lower. On validation the gap was 4.4 points (88.17 vs 92.59), so on unseen
   UA-DETRAC scenes FedAvg comes close to centralized training. It was trained with batch 4 (centralized:
   16); the batch-16 run `fedavg_r60_s43` will show how much of the remaining gap is due to that.
 - The security runs train on a 500-image subset per client, so they are not comparable to the centralized
