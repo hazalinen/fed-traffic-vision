@@ -49,7 +49,7 @@ each (only round time changes, see the network section). Security runs: 5 client
   The same holds for label-noise: MultiKrum keeps the noisy client in 60 of 60 rounds, drops coco2017 and
   reaches 78.21, below FedAvg with the same noisy client (83.25). Against data-quality attacks MultiKrum is
   worse than no defence, because it removes an honest client and keeps the bad one.
-- **Median against sign-flip.** Coordinate-wise median also stops the collapse (69.65 last-10 mean, against
+- **Median against sign-flip.** Coordinate-wise median also stops the collapse (69.69 last-10 mean, against
   near 0 for FedAvg), but stays 13 points below MultiKrum (82.86). The median takes each weight from a
   single client, so with only 5 clients whose data differ strongly it throws away much of the honest
   information; MultiKrum averages the 4 updates it keeps.
@@ -234,7 +234,7 @@ the security runs are repeated as `*_v2`.
 | FedAvg, no attack | 0.8577 | 0.8594 | 0.6577 | `sec_fedavg_clean_v2/rounds.csv` |
 | FedAvg, sign-flip x10 on mio_tcd_b (stopped at round 20, T4 batch 8; collapsed, round-1 mAP50 0.1183, round 17 0.0000) | 0.0490 | 0.0144 (r20) | 0.0103 (r20) | `sec_fedavg_signflip_v2/rounds.csv` |
 | MultiKrum (distances on learnable weights), sign-flip x10 on mio_tcd_b; attacker excluded in 60/60 rounds | 0.8286 | 0.8317 | 0.6310 | `sec_multikrum_signflip_v3/rounds.csv`, `selection.csv` |
-| Coordinate-wise median, sign-flip x10 on mio_tcd_b | 0.6965 | 0.6981 | 0.5188 | `sec_median_signflip_v2/rounds.csv` |
+| Coordinate-wise median, sign-flip x10 on mio_tcd_b | 0.6969 | 0.6981 | 0.5188 | `sec_median_signflip_v2/rounds.csv` |
 | MultiKrum (distances on learnable weights), no attack; keeps 4 of 5 honest clients every round | 0.8032 | 0.8036 | 0.6113 | `sec_multikrum_clean_v3/rounds.csv`, `selection.csv` |
 | FedAvg, label-noise on mio_tcd_b (50% of its boxes get a random wrong class) | 0.8325 | 0.8326 | 0.6377 | `sec_fedavg_labelnoise_v2/rounds.csv` |
 | FedAvg, label-flip on mio_tcd_b (car <-> truck, motorcycle <-> bus) | 0.8029 | 0.8071 | 0.6133 | `sec_fedavg_labelflip_v2/rounds.csv` |
