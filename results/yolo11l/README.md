@@ -53,7 +53,13 @@ each (only round time changes, see the network section). Security runs: 5 client
   near 0 for FedAvg), but stays 13 points below MultiKrum (82.86). The median takes each weight from a
   single client, so with only 5 clients whose data differ strongly it throws away much of the honest
   information; MultiKrum averages the 4 updates it keeps.
-- **Still running:** 30% client dropout, and the batch-16 FedAvg baseline.
+- **30% client dropout (`dropout_p30`, batch 16).** Every client misses each round with probability 0.3;
+  on average 2.88 of 4 clients took part (4 clients in 18 rounds, 3 in 22, 2 in 15, 1 in 5). Training
+  still converges: 89.16 at round 60, 87.64 last-10 mean, mAP50-95 67.91. Rounds with a single client
+  drop sharply (for example 33.5 in round 4, 82.2 in round 58) and the next full round recovers. The run
+  took 10.5 h instead of about 13.3 h, because missing clients do not train. The proper reference is the
+  batch-16 run without dropout (`fedavg_r60_s43`).
+- **Still running:** the batch-16 FedAvg baseline.
 
 | Method | mAP50 | mAP50-95 | Source |
 |---|---|---|---|
@@ -62,6 +68,7 @@ each (only round time changes, see the network section). Security runs: 5 client
 | FedAvg IID (`noniid/mix1`), 60 rounds, seed 42 (batch 16, Colab L4) | 0.9305 | 0.7313 | `noniid_mix1/rounds.csv` |
 | FedAvg half IID (`noniid/mix05`), 60 rounds, seed 42 (batch 16, Colab L4); last-10 mean 0.9350 | 0.9347 | 0.7310 | `noniid_mix05/rounds.csv` |
 | FedAvg non-IID, unweighted average (`noniid/mix0_unweighted`, every client counts equally), 60 rounds, seed 42 (batch 16, Colab L4); last-10 mean 0.9062 | 0.9080 | 0.7079 | `noniid_mix0_unweighted/rounds.csv` |
+| FedAvg, 30% client dropout per round (`network/dropout_p30`), 60 rounds, seed 42 (batch 16, Colab L4); last-10 mean 0.8764 | 0.8916 | 0.6791 | `dropout_p30/rounds.csv` |
 | FedAvg + int8 upload compression (`compression/int8`), 60 rounds, seed 42 (batch 16, Colab L4); 507.5 MB/round vs 812 MB | 0.8964 | 0.6978 | `compression_int8/rounds.csv` |
 | FedAvg + fp16 upload (`compression/fp16`), 60 rounds, seed 42 (batch 16, Colab L4); 609.0 MB/round vs 812 MB | 0.8981 | 0.6999 | `compression_fp16/rounds.csv` |
 | FedAvg, only neck + head trained and sent (`compression/neck_head`), 60 rounds, seed 42 (batch 16, Colab L4); 606.2 MB/round vs 812 MB, ~360 s/round vs ~500 s; last-10 mean 0.9058 | 0.9078 | 0.7014 | `compression_neck_head/rounds.csv` |
