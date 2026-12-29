@@ -41,8 +41,9 @@ each (only round time changes, see the network section). Security runs: 5 client
   (last-10 mean, -2.5 points). Training does not collapse: the four honest clients outweigh the noisy one.
 - **Label-flip attack against MultiKrum.** MultiKrum does not detect a client that trains on swapped
   labels: it keeps the attacker in 60 of 60 rounds and drops the honest coco2017 client instead, reaching
-  74.22 (last-10 mean; FedAvg under the same attack: 80.29; it peaks at 79.79 in round 15 and then declines as the flipped labels accumulate),
-  below MultiKrum without an attack (80.32) and FedAvg without an attack (85.77). A
+  74.22 (last-10 mean; it peaks at 79.79 in round 15 and then declines as the flipped labels accumulate).
+  This is below plain FedAvg under the same attack (80.29), MultiKrum without an attack (80.32) and FedAvg
+  without an attack (85.77). A
   label-flip update is produced by normal training, so its weights are not far from the others; distance-
   based defences catch large model-update attacks (sign-flip) but not this data-poisoning attack.
   The same holds for label-noise: MultiKrum keeps the noisy client in 60 of 60 rounds, drops coco2017 and
