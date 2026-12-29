@@ -159,9 +159,13 @@ four sources. mAP is the mean over the three classes present.
 | Security, MultiKrum no attack | 0.9093 | 0.7489 | 0.9596 | 0.9799 | 0.7883 |
 | Security, MultiKrum vs sign-flip x10 | 0.9255 | 0.7620 | 0.9601 | 0.9721 | 0.8442 |
 | Security, FedAvg vs label-noise (50% wrong classes on one client) | 0.9197 | 0.7550 | – | – | – |
+| Security, FedAvg vs label-flip (car <-> truck, motorcycle <-> bus on one client) | 0.9310 | 0.7636 | – | – | – |
+| Security, MultiKrum vs label-flip | 0.9180 | 0.7510 | – | – | – |
 
 - `best.pt` and `last.pt` are within 0.1 point, so choosing the checkpoint on the validation set did not
   inflate the centralized result.
+- Label-flip on test: FedAvg 93.10, MultiKrum 91.80. The order matches validation (80.29 vs 74.22):
+  MultiKrum is worse than no defence against this attack, on unseen data too.
 - The security runs are within 1.6 points of each other on test (on validation: 85.77 / 80.32 / 82.86).
   MultiKrum without an attack is again the lowest. Almost all of the differences come from the truck
   class; car and bus are equal. On this single-source test set the 5.5-point MultiKrum cost seen on
