@@ -257,6 +257,7 @@ the security runs are repeated as `*_v2`.
 | MultiKrum, label-flip on mio_tcd_b (car <-> truck, motorcycle <-> bus); attacker kept in 60/60 rounds, honest coco2017 dropped in 60/60 | 0.7422 | 0.7459 | 0.5646 | `sec_multikrum_labelflip_v3/rounds.csv`, `selection.csv` |
 | MultiKrum, label-noise on mio_tcd_b (50% of its boxes get a random wrong class); attacker kept in 60/60 rounds, honest coco2017 dropped in 60/60 | 0.7821 | 0.7793 | 0.5916 | `sec_multikrum_labelnoise_v3/rounds.csv`, `selection.csv` |
 | FedAvg, label-noise on mio_tcd_b, **seed 43** (repeat) | 0.8405 | 0.8425 | 0.6417 | `sec_fedavg_labelnoise_s43_v2/rounds.csv` |
+| MultiKrum, label-noise on mio_tcd_b, **seed 43** (repeat); attacker kept and honest coco2017 dropped in the last 10 rounds shown | 0.7863 | 0.7876 | 0.5997 | rounds.csv not yet added (only the last 10 rounds were pasted) |
 
 ### v1 (invalid, kept for the record)
 
