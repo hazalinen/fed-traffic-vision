@@ -9,6 +9,11 @@ final_model.pt, local models their last.pt.
   python src/federated/eval_per_source.py --data-root /content/unified_traffic_dataset_v6 \
       --out per_source.csv  name1=path/to/model.pt  name2=path/to/final_model.pt ...
 
+VisDrone: the official VisDrone2019-DET-val split was never used for training (only DET-train was).
+Export it with the same filters as the training data and pass it with --extra-root:
+
+  python -m src.data.prepare_visdrone --max-train 0 --max-val 100000 --out-dir /content/visdrone_eval
+
 Writes one CSV row per (model, source). Missing model files are reported and skipped.
 """
 
@@ -24,7 +29,7 @@ from pathlib import Path
 CLASSES = ("car", "motorcycle", "bus", "truck")
 
 
-def write_source_yamls(data_root: Path, work: Path) -> dict[str, tuple[Path, int]]:
+def write_source_yamls(data_root: Path, work: Path, tag: str = "") -> dict[str, tuple[Path, int]]:
     """One image-list file + data yaml per source in the val split. Returns {source: (yaml, n_images)}."""
     rows = [r for r in csv.DictReader(open(data_root / "dataset_metadata.csv", encoding="utf-8"))
             if r["split"] == "val"]
@@ -36,6 +41,7 @@ def write_source_yamls(data_root: Path, work: Path) -> dict[str, tuple[Path, int
     work.mkdir(parents=True, exist_ok=True)
     out = {}
     for src, imgs in sorted(by_source.items()):
+        src = f"{src}{tag}"
         lst = work / f"val_{src}.txt"
         lst.write_text("".join(f"{p}\n" for p in sorted(imgs)), encoding="utf-8")
         yml = work / f"val_{src}.yaml"
@@ -66,6 +72,8 @@ def main() -> None:
     p.add_argument("--imgsz", type=int, default=800)
     p.add_argument("--batch", type=int, default=16)
     p.add_argument("--device", default=None)
+    p.add_argument("--extra-root", action="append", default=[],
+                   help="another dataset dir (dataset_metadata.csv + images/val), e.g. the VisDrone val export")
     p.add_argument("models", nargs="+", help="name=path pairs")
     a = p.parse_args()
 
@@ -73,6 +81,9 @@ def main() -> None:
     if not (data_root / "dataset_metadata.csv").exists():
         raise SystemExit(f"Missing {data_root / 'dataset_metadata.csv'}")
     sources = write_source_yamls(data_root, Path("/tmp/eval_per_source_data"))
+    for extra in a.extra_root:
+        for src, v in write_source_yamls(Path(extra), Path("/tmp/eval_per_source_data"), tag="_official_val").items():
+            sources[src] = v
     if not sources:
         raise SystemExit("No validation images found")
     print("val split by source:", {s: n for s, (_, n) in sources.items()},
