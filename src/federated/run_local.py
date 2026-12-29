@@ -67,6 +67,8 @@ def main() -> None:
     p.add_argument("--max-train-per-client", type=int, default=0, help="quick test only")
     p.add_argument("--rounds", type=int, default=0, help="override num-server-rounds (quick test only)")
     p.add_argument("--port", type=int, default=8000)
+    p.add_argument("--quick", action="store_true",
+                   help="laptop check (works on CPU): 1 round, 20 images per client, batch 2, 200-image val")
     args = p.parse_args()
 
     exp_name = args.exp.removesuffix(".toml").replace("\\", "/").removeprefix("experiments/")
@@ -85,12 +87,20 @@ def main() -> None:
 
     # 1. Client split (same arguments as notebook 14)
     prep = ["--data-root", data_root.as_posix(), "--mix", str(mix)]
+    if args.quick:
+        args.max_train_per_client = args.max_train_per_client or 20
+        args.rounds, args.batch = args.rounds or 1, args.batch or 2
+        args.workers = 0 if args.workers < 0 else args.workers
     limit = args.max_train_per_client or (200 if smoke else 500 if security else 0)
     if limit:
         prep += ["--max-train-per-client", str(limit)]
     if security:
         prep += ["--split-client", "mio_tcd", "--corrupt-clients", "mio_tcd_b"]
     subprocess.run([sys.executable, str(REPO / "src" / "federated" / "prepare_clients.py"), *prep], check=True)
+    if args.quick:  # validate on the 200-image val_small list instead of all 1,535 images
+        gv = data_root / "clients" / "global_val.yaml"
+        gv.write_text(gv.read_text(encoding="utf-8").replace("val: ../images/val", "val: val_small.txt"),
+                      encoding="utf-8")
     clients = (["ua_detrac", "mio_tcd_a", "mio_tcd_b", "coco2017", "visdrone2019"] if security
                else ["ua_detrac", "mio_tcd", "coco2017", "visdrone2019"])
 
@@ -104,6 +114,8 @@ def main() -> None:
         cfg["num-server-rounds"] = args.rounds
     if security:
         cfg["min-nodes"] = 5
+    if args.quick:
+        cfg["run-name"] = cfg["run-name"] + "_quick"
     run_name = cfg["run-name"]
     work = Path(tempfile.gettempdir()) / "fedtraffic_local"
     work.mkdir(exist_ok=True)
@@ -119,7 +131,10 @@ def main() -> None:
 
     # 3. SuperLink + one SuperNode per client
     env = {**os.environ, "GPU_LOCK_FILE": str(work / "gpu.lock"), "PYTHONUNBUFFERED": "1",
-           "FLWR_TELEMETRY_ENABLED": "0", "PYTHONIOENCODING": "utf-8"}
+           "FLWR_TELEMETRY_ENABLED": "0", "PYTHONIOENCODING": "utf-8",
+           # Flower starts its helper commands (flower-superexec, ...) by name: put this Python
+           # environment's script folder first, so it also works without activating the venv.
+           "PATH": os.pathsep.join([str(Path(sys.executable).parent), os.environ.get("PATH", "")])}
     log_dir = out_dir / run_name / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     procs: dict[str, subprocess.Popen] = {}
