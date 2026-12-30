@@ -1,7 +1,7 @@
 # Per-source evaluation (notebook 16)
 
 mAP50 of each model on each source separately (val split by source; VisDrone = official val, 513 images).
-`per_source_fl.csv`: federated models (Nida's run); centralized, local and seed-42 rows below come from Hazal's run (same notebook, same split).
+`per_source_fl.csv`: federated models (Nida's run); centralized, local and seed-42 rows below come from Hazal's run (`per_source_central_local.csv`, same notebook, same split).
 
 | Model | COCO 2017 | MIO-TCD | UA-DETRAC | VisDrone |
 |---|---|---|---|---|
