@@ -1,0 +1,13 @@
+# Security experiment: trimmedmean_clean
+# Run inside the server container:
+#   flwr run src/federated fedtraffic --stream --run-config experiments/security/trimmedmean_clean.toml
+num-server-rounds = 60
+min-nodes = 5
+run-name = "sec_trimmedmean_clean_v2"
+strategy = "trimmed-mean"
+num-malicious = 1
+attack = "none"
+attack-clients = "mio_tcd_b"
+attack-scale = 10.0
+amp-carry = true
+trim-beta = 0.2

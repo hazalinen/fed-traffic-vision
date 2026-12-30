@@ -1,0 +1,12 @@
+# Security experiment: median_clean
+# Run inside the server container:
+#   flwr run src/federated fedtraffic --stream --run-config experiments/security/median_clean.toml
+num-server-rounds = 60
+min-nodes = 5
+run-name = "sec_median_clean_v2"
+strategy = "median"
+num-malicious = 1
+attack = "none"
+attack-clients = "mio_tcd_b"
+attack-scale = 10.0
+amp-carry = true
