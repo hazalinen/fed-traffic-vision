@@ -1,65 +1,49 @@
 # YOLO11l federated learning results (v6 data, 800 px, 1,535-image global val)
 
-## Summary (status 28 December 2026)
+## Summary (status 30 December 2026)
 
-All numbers are mAP50 on the same global **validation** set (1,535 images, 4 classes). They are not an
-independent test result: the centralized checkpoint (`best.pt`, best validation epoch) and the training
-recipe were chosen on this set. Federated numbers are the round-60 model (or the last-10-round mean), not a
-best round, but they share the recipe. Differences of about 1 point (for example IID 93.05 vs. centralized
-92.59) are therefore not evidence that one is better. All finished models are evaluated once on the
-held-out test split (`images/test`, not used by any run) with `notebooks/15_test_degerlendirme.ipynb`;
-see "Independent test set" below.
+All numbers are mAP50 on the same global **validation** set (1,535 images, 4 classes) unless marked as test.
+The centralized checkpoint (`best.pt`) and the training recipe were chosen on this set; federated numbers are
+the round-60 model (or the last-10-round mean), not a best round. Differences of about 1 point are not
+evidence that one run is better. Every finished model was also evaluated once on the held-out test split
+(`images/test`, UA-DETRAC test sequences, never used by any run; notebook 15), and on each source separately
+(notebook 16, [`per_source/`](per_source/README.md)).
 Setup: YOLO11l (COCO-pretrained), Flower, 4 clients (one per dataset: UA-DETRAC, MIO-TCD, COCO 2017,
-VisDrone2019), 60 rounds x 1 local epoch per round, unless stated otherwise. Network scenarios: 5 rounds
-each (only round time changes, see the network section). Security runs: 5 clients (MIO-TCD split in two), 500 images per client, 60 rounds.
+VisDrone2019), 60 rounds x 1 local epoch, batch 16, unless stated otherwise. Network scenarios: 5 rounds
+each. Security runs: 5 clients (MIO-TCD split in two), 500 images per client, 60 rounds.
 
-- **Federated vs. centralized vs. local.** Centralized training reaches 92.59. Clients training alone
-  reach only 59.50 on average. FedAvg on the natural (non-IID) client split reaches 88.17 (batch 4) and
-  90.80 with an unweighted average (batch 16), so federation recovers most of the centralized accuracy
-  without sharing any image.
-- **Independent test set (UA-DETRAC test videos, never used in training or selection).** Centralized
-  96.14, FedAvg (non-IID, 4 clients) 95.86, half-IID FedAvg 95.99: on unseen data the federated models are
-  within 0.3 points of centralized. `best.pt` and `last.pt` give the same result, so selecting the
-  checkpoint on validation did not inflate it. The test set has one source and no motorcycles (see below).
+- **Federated vs. centralized vs. local (main result).** Clients training alone reach 59.50 on average,
+  centralized training 92.59. FedAvg on the natural Non-IID split reaches **89.31 ± 0.46** (round 60,
+  seeds 43-45, batch 16), so federation closes about 90% of the gap without sharing any image. On the
+  independent test set: FedAvg 94.81 ± 2.25 (seeds 43-45), centralized 96.14; the spread between seeds
+  comes almost only from the truck class (628 test boxes). The earlier seed-42 run (batch 4) reached 88.17
+  on validation and 95.86 on test.
+- **Per source.** Each local model is good on its own source but drops to 10-40 on COCO, MIO-TCD and
+  VisDrone when trained elsewhere (UA-DETRAC is easy for all models, 77-91). FedAvg reaches 69-97 on every
+  source (mean 82.7, centralized 86.1). On its own source a local model is about as good as FedAvg or
+  better; the gain from FL is one model that works on all sources.
 - **Data heterogeneity.** With IID data (`mix1`, 93.05) or half-IID data (`mix05`, 93.47) FedAvg matches
-  the centralized model (on validation; see the note above). The gap to centralized comes from non-IID
-  data, not from federation itself.
+  the centralized model. The gap to centralized comes from Non-IID data, not from federation itself. The
+  unweighted average reaches 90.80.
 - **Communication.** int8 upload cuts traffic per round by 37.5% (812 to 507.5 MB) at 89.64; fp16 and
-  training/sending only neck + head cut it by about 25% at 89.81 and 90.78. The cost in accuracy is
-  measured against the uncompressed batch-16 FedAvg run (`fedavg_r60_s43`), which is still running.
+  training/sending only neck + head cut it by about 25% at 89.81 and 90.78, all at least as high as the
+  uncompressed batch-16 runs on validation. On test they are 0.6-2.4 points below the 3-seed FedAvg mean,
+  mostly in the truck class.
 - **Network conditions (Docker + tc netem).** Delay, bandwidth limits and 2% packet loss do not change
   accuracy (84.6-85.3 after 5 rounds for all 7 scenarios); they make each round 17-56% slower. One slow
   client (straggler) doubles the round time (+99%), because FedAvg waits for the slowest client.
-- **Security (5 clients, one attacker).** A sign-flip attacker (x10) collapses plain FedAvg (mAP50 near 0).
-  MultiKrum excludes the attacker in 60 of 60 rounds and keeps 82.86 (last-10 mean), against 85.77 for
-  FedAvg without an attack. Without an attack MultiKrum reaches 80.32: it must drop one client every
-  round, so it drops an honest one, most likely the client whose data differs most from the others. With
-  the attacker present it drops the attacker instead and keeps all honest clients, which is why the
-  attacked run is higher. MultiKrum protects fully against this attack but costs 5.5 points when there is
-  no attacker.
-- **Label-noise attack on FedAvg.** One client training on noisy labels lowers FedAvg from 85.77 to 83.25
-  (last-10 mean, -2.5 points). Training does not collapse: the four honest clients outweigh the noisy one.
-- **Label-flip attack against MultiKrum.** MultiKrum does not detect a client that trains on swapped
-  labels: it keeps the attacker in 60 of 60 rounds and drops the honest coco2017 client instead, reaching
-  74.22 (last-10 mean; it peaks at 79.79 in round 15 and then declines as the flipped labels accumulate).
-  This is below plain FedAvg under the same attack (80.29), MultiKrum without an attack (80.32) and FedAvg
-  without an attack (85.77). A
-  label-flip update is produced by normal training, so its weights are not far from the others; distance-
-  based defences catch large model-update attacks (sign-flip) but not this data-poisoning attack.
-  The same holds for label-noise: MultiKrum keeps the noisy client in 60 of 60 rounds, drops coco2017 and
-  reaches 78.21, below FedAvg with the same noisy client (83.25). Against data-quality attacks MultiKrum is
-  worse than no defence, because it removes an honest client and keeps the bad one.
-- **Median against sign-flip.** Coordinate-wise median also stops the collapse (69.69 last-10 mean, against
-  near 0 for FedAvg), but stays 13 points below MultiKrum (82.86). The median takes each weight from a
-  single client, so with only 5 clients whose data differ strongly it throws away much of the honest
-  information; MultiKrum averages the 4 updates it keeps.
-- **30% client dropout (`dropout_p30`, batch 16).** Every client misses each round with probability 0.3;
-  on average 2.88 of 4 clients took part (4 clients in 18 rounds, 3 in 22, 2 in 15, 1 in 5). Training
-  still converges: 89.16 at round 60, 87.64 last-10 mean, mAP50-95 67.91. Rounds with a single client
-  drop sharply (for example 33.5 in round 4, 82.2 in round 58) and the next full round recovers. The run
-  took 10.5 h instead of about 13.3 h, because missing clients do not train. The proper reference is the
-  batch-16 run without dropout (`fedavg_r60_s43`).
-- **Still running:** the batch-16 FedAvg baseline.
+- **30% client dropout.** On average 2.88 of 4 clients take part per round; training still converges
+  (89.16 at round 60, test 94.92). Rounds with a single client drop sharply and the next full round recovers.
+- **Security, model poisoning (sign-flip x10, last-10 mean).** One attacker collapses FedAvg (near 0).
+  MultiKrum excludes the attacker in 60 of 60 rounds (82.86, FedAvg without attack 85.77); median also
+  stops the collapse but stays lower (69.69). Without an attack MultiKrum costs 5.5 points (80.32), because
+  it always drops one client, an honest one. With **two** attackers (2 of 5) both collapse: MultiKrum
+  (f = 1) drops one attacker and keeps the other (16.58), median falls to 8.82.
+- **Security, data poisoning (label-flip, label-noise).** MultiKrum does not detect these attackers: it keeps
+  them in 60 of 60 rounds and drops the honest coco2017 client, whose data differ most from the others,
+  ending **below plain FedAvg** (label-flip 74.22 vs 80.29; label-noise 78.21 vs 83.25, repeated with seed 43:
+  78.63 vs 84.05). Trimmed mean (82.67) and median (81.91) do best against label-flip. The order of FedAvg
+  and MultiKrum is the same on the test set.
 
 | Method | mAP50 | mAP50-95 | Source |
 |---|---|---|---|
@@ -95,9 +79,9 @@ UA-DETRAC has no motorcycle labels, hence 0.0 for that class.
 | Optimizer | SGD, lr0 0.01 (chosen by Ultralytics `optimizer=auto`), cosine decay | SGD, lr0 0.01, momentum 0.937, linear decay to 0.0001 over the rounds |
 | Augmentation and loss gains | mosaic 1.0, mixup 0.15, copy-paste 0.25, scale 0.6, hsv-v 0.5, cls 0.8, box 7.5 | same values |
 | Data | all four sources pooled | each client trains only on its own source |
-| Seed | 42 | 42 (repeats with 43 and 44 planned) |
+| Seed | 42 | 42; FedAvg baseline repeated with 43, 44, 45 |
 
-Differences that remain: batch size of the main run (4 vs 16; `fedavg_r60_s43` repeats it with 16),
+Differences that remain: batch size of the first run `fedavg_r60_s42` (4 vs 16; seeds 43-45 use 16),
 learning-rate schedule (cosine vs linear over rounds) and early stopping.
 
 **How the federated system runs.** The server (Flower SuperLink) and every client (one Flower SuperNode per
@@ -138,12 +122,12 @@ final model is evaluated on the same global validation set and the 4 mAP50 value
 | VisDrone2019 | car, van | motor | bus | truck |
 
 **Limitations**
-- One seed per experiment (seed 42), except the FedAvg baseline, which is planned to be repeated with seeds 43 and
-  44. Differences under about 1 point should not be read as real differences.
+- One seed per experiment (seed 42), except the FedAvg baseline (seeds 43, 44, 45) and the label-noise
+  security pair (seeds 42, 43). Differences under about 1 point should not be read as real differences.
 - The independent test set comes from one source (UA-DETRAC official test sequences, separate from the
   training sequences) and has no motorcycles; it does not show generalisation to the other three sources.
 - Network scenarios run 5 rounds each: they measure round time, not long-term accuracy.
-- Security runs use one attacker and 500 images per client, so their absolute mAP50 is lower than the
+- Security runs use one attacker (two in the `2att` runs) and 500 images per client, so their absolute mAP50 is lower than the
   full-data runs and should only be compared with each other.
 
 ## Independent test set (UA-DETRAC test sequences)
@@ -195,21 +179,20 @@ four sources. mAP is the mean over the three classes present.
   MultiKrum without an attack is again the lowest. Almost all of the differences come from the truck
   class; car and bus are equal. On this single-source test set the 5.5-point MultiKrum cost seen on
   validation shrinks to 0.9 points, so most of that cost is on the other sources.
-- **Main result:** the federated model (data never leaves the clients) reaches 95.86 mAP50 on the
-  independent test set, 0.3-0.4 points below the centralized model (96.14 / 96.25); mAP50-95 is 1.5
-  points lower (77.92 vs 79.48). Car and bus are slightly higher than centralized; truck, the rarest
-  class, is 1.8 points lower. On validation the gap was 4.4 points (88.17 vs 92.59), so on unseen
-  UA-DETRAC scenes FedAvg comes close to centralized training. It was trained with batch 4 (centralized:
-  16); the batch-16 run `fedavg_r60_s43` will show how much of the remaining gap is due to that.
+- **Main result:** FedAvg (data never leaves the clients) reaches 94.81 ± 2.25 mAP50 on the independent
+  test set (seeds 43-45, batch 16: 92.24 / 96.41 / 95.79), against 96.14 for the centralized model; car
+  and bus are at 96-98 in every seed, the spread comes from truck (83.0-94.9). The first run (seed 42,
+  batch 4) reached 95.86, 0.3 points below centralized; a single run, so the 3-seed mean is the reference.
+  On validation the gap is about 3 points (89.31 ± 0.46 vs 92.59).
 - Half-IID data (`noniid_mix05`) reaches 95.99, the same as centralized `best.pt` within 0.2 points
   (mAP50-95 79.90 vs 79.48). The unweighted non-IID average is 0.5 points below the weighted FedAvg.
 - Compression models (evaluated with batch 8 on a T4; same test SHA-256): int8 93.84, fp16 94.19, neck + head
   92.40. Car and bus stay at 96-98; the loss is in truck (84-88 vs 92.7 for the main FedAvg model). On
-  validation these runs were above the main FedAvg run (89.6-90.8 vs 88.2), on test they are 1.7-3.5 points
-  below it; the batch-16 uncompressed run `fedavg_r60_s43` is the proper reference for them.
+  validation these runs are at least as high as the 3-seed FedAvg mean (89.6-90.8 vs 89.3); on test they
+  are 0.6-2.4 points below it (94.8).
 - Label-noise on one client has no visible effect on test (91.97 vs 91.79 without attack).
 - The security runs train on a 500-image subset per client, so they are not comparable to the centralized
-  model. The other full-data FL models (non-IID, compression) are evaluated next.
+  model.
 
 ## Network scenarios (Docker + tc netem, 4 clients, 5 rounds, batch 4, RTX 3060 Ti)
 

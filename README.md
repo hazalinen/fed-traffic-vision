@@ -176,21 +176,28 @@ Each dataset domain naturally models a realistic **Non-IID Federated Learning Cl
 * **Client 3 (`coco2017`):** General street-level / multi-angle traffic cameras
 * **Client 4 (`visdrone2019`):** Elevated overpass / aerial high-density highway cameras
 
-Raw camera images remain local on each client; only model parameter updates are aggregated on the central server via **FedAvg / FedProx**.
+Raw camera images remain local on each client; only model parameter updates are aggregated on the central server via **FedAvg** (or a robust aggregator in the security study).
 
-**Implementation ([`src/federated/`](src/federated/), [`docker/`](docker/README.md)):** a Flower 1.46 app (`fedtraffic`) with one SuperLink server and one SuperNode per client. Aggregation strategies: `fedavg`, `fedavg-unweighted`, `krum`, `multikrum`, `median`. Client attack / fault modes for the robustness study: `sign-flip`, `noise`, `label-flip`, `label-noise`. `prepare_clients.py --mix 0..1` moves the split from one-client-per-source (Non-IID) to IID. The same app runs in Colab (simulation) and in Docker on WSL2, where each client is a separate container so network conditions (delay, bandwidth, loss, stragglers) can be shaped with `tc netem`.
+**Implementation ([`src/federated/`](src/federated/), [`docker/`](docker/README.md)):** a Flower 1.46 app (`fedtraffic`) with one SuperLink server and one SuperNode per client. Aggregation strategies: `fedavg`, `fedavg-unweighted`, `krum`, `multikrum`, `median`, `trimmed-mean`. Client attack / fault modes for the robustness study: `sign-flip`, `noise`, `label-flip`, `label-noise`. `prepare_clients.py --mix 0..1` moves the split from one-client-per-source (Non-IID) to IID. The same app runs in Colab (simulation) and in Docker on WSL2, where each client is a separate container so network conditions (delay, bandwidth, loss, stragglers) can be shaped with `tc netem`.
 
-**Preliminary pilot run (small `YOLO11n @ 640px`, used to validate the FL pipeline before moving to the final `YOLO11l` setup; see [`results/README.md`](results/README.md)):**
+**Final results (`YOLO11l @ 800px`, 60 rounds × 1 local epoch, batch 16; full tables in [`results/yolo11l/README.md`](results/yolo11l/README.md)):**
 
-| Run | mAP@50 | mAP@50-95 |
+| Run | Validation mAP@50 (4 sources, 1,535 img) | Test mAP@50 (UA-DETRAC test, 2,397 img) |
 |---|---|---|
-| Centralized YOLO11n, 50 epochs (`notebooks/02b_…`) | 86.14% | 64.64% |
-| FedAvg, 4 source clients, 50 rounds × 1 local epoch (`notebooks/10_…`) | 77.33% | 57.01% |
-| Local-only baselines, one model per client (`notebooks/11_…`) | see notebook | |
+| Local-only, mean of 4 clients (each trains alone) | 59.50% | – |
+| **FedAvg, 4 clients, Non-IID, seeds 43-45** | **89.31% ± 0.46** | **94.81% ± 2.25** |
+| FedAvg, half IID (`--mix 0.5`) | 93.47% | 95.99% |
+| FedAvg, IID (`--mix 1`) | 93.05% | – |
+| Centralized (notebook 06) | 92.59% | 96.14% |
 
-Network experiments (7 `tc netem` scenarios) are in [`results/network/`](results/network/); security experiment configs (9 runs, 5 clients, 1 malicious) are in [`experiments/security/`](experiments/security/README.md).
+* **Federated vs. centralized:** without sharing a single image, FedAvg closes about 90% of the gap between local-only and centralized training. The remaining ~3 points come from Non-IID data: with IID or half-IID clients FedAvg matches centralized training.
+* **Per source** ([`results/yolo11l/per_source/`](results/yolo11l/per_source/README.md)): each local model is good on its own source but drops to 10-40% on COCO, MIO-TCD and VisDrone when trained elsewhere; the federated model stays at 69-97% on all four (mean 82.7%, centralized 86.1%).
+* **Network (Docker + `tc netem`, 7 scenarios):** delay, bandwidth limits and 2% loss do not change accuracy, only round time (+17-56%); one slow client doubles it (+99%).
+* **Communication:** int8 update upload saves 37.5% traffic per round (812 to 507.5 MB) with no loss on validation (89.64%); fp16 and neck + head transfer save about 25%.
+* **Client dropout:** with 30% of clients missing each round FedAvg still reaches 89.16% (test 94.92%).
+* **Security (5 clients, 500 images each, last-10-round mean):** one sign-flip attacker collapses FedAvg; Multi-Krum removes it in 60/60 rounds (82.86%). Against label-flip and label-noise Multi-Krum keeps the attacker and drops the honest, most different client (COCO) in every round, ending below plain FedAvg (label-flip 74.22% vs 80.29%); trimmed mean (82.67%) and median (81.91%) do best there. With 2 of 5 attackers both Multi-Krum (16.58%) and median (8.82%) collapse.
 
-**Next (code ready, defaults in `src/federated/pyproject.toml`, Colab check in [`notebooks/12_federated_fedavg_yolo11l.ipynb`](notebooks/12_federated_fedavg_yolo11l.ipynb), lab setup in [`docker/README.md`](docker/README.md) §8, run-by-run plan in [`docs/fl_lab_plan.md`](docs/fl_lab_plan.md)):** rerun the study with the frozen Semester-1 detector setup (`YOLO11l @ 800px`, same training recipe as notebook 06) on the university lab GPUs: FedAvg 50+ rounds, local baselines, robustness (Krum / median vs. sign-flip, label-flip, label-noise), Non-IID degree (`--mix 0 / 0.5 / 1`, weighted vs. unweighted FedAvg), and network scenarios plus model-update compression (`compression = fp16 | int8`).
+Earlier pilot with `YOLO11n @ 640px` (pipeline check, [`results/README.md`](results/README.md)): centralized 86.14%, FedAvg 50 rounds 77.33%.
 
 ---
 
@@ -248,8 +255,12 @@ fed-traffic-vision/
 │   └── yolo11l_scaled_results/                  # ★ LATEST: YOLO11l Scaled & WBF 3-Model Ensemble plots & visuals
 ├── docker/                                      # Docker/WSL2 FL setup, network experiments (README in Turkish)
 ├── experiments/security/                        # Robustness experiment configs (TOML)
-├── results/                                     # FL results: FedAvg 50 rounds, network scenarios, test-set eval
+├── results/                                     # FL results; final YOLO11l results in results/yolo11l/
 ├── notebooks/
+│   ├── 16_istemci_bazinda.ipynb                 # Semester 2: per-source evaluation (centralized vs. local vs. federated)
+│   ├── 15_test_degerlendirme.ipynb              # Semester 2: one-time evaluation on the held-out UA-DETRAC test split
+│   ├── 14_fl_deney.ipynb                        # Semester 2: run any FL experiment config (Colab, L4 GPU)
+│   ├── 13_local_baseline_yolo11l.ipynb          # Semester 2: local-only YOLO11l baselines (60 epochs per client)
 │   ├── 12_federated_fedavg_yolo11l.ipynb        # Semester 2: FedAvg with the final YOLO11l @ 800px setup (Colab check before the lab runs)
 │   ├── 11_local_baseline_yolo11n.ipynb          # Semester 2: local-only baselines (each client trains alone)
 │   ├── 10_federated_fedavg_flower_yolo11n.ipynb # Semester 2: FedAvg with Flower, 4 clients, 50 rounds (77.33% mAP@50)
