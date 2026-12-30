@@ -67,6 +67,8 @@ each (only round time changes, see the network section). Security runs: 5 client
 | FedAvg, 60 rounds x 1 local epoch, seed 42 (batch 4, RTX 3060 Ti) | 0.8817 | 0.6794 | `fedavg_r60_s42/rounds.csv` |
 | FedAvg, 60 rounds x 1 local epoch, **seed 43** (batch 16, Colab L4); last-10 mean 0.8919 | 0.8981 | 0.6944 | `fedavg_r60_s43/rounds.csv` |
 | FedAvg, 60 rounds x 1 local epoch, **seed 45** (batch 16, Colab; ~810 s/round); last-10 mean 0.8880 | 0.8923 | 0.6835 | `fedavg_r60_s45/rounds.csv` |
+| FedAvg, 60 rounds x 1 local epoch, **seed 44** (batch 16, Colab; ~805 s/round); last-10 mean 0.8850 | 0.8889 | 0.6796 | `fedavg_r60_s44/rounds.csv` |
+| **FedAvg, seeds 43-45 (batch 16), mean ± std** | **0.8931 ± 0.0046** (last-10 mean 0.8883 ± 0.0034) | **0.6858 ± 0.0077** | |
 | FedAvg IID (`noniid/mix1`), 60 rounds, seed 42 (batch 16, Colab L4) | 0.9305 | 0.7313 | `noniid_mix1/rounds.csv` |
 | FedAvg half IID (`noniid/mix05`), 60 rounds, seed 42 (batch 16, Colab L4); last-10 mean 0.9350 | 0.9347 | 0.7310 | `noniid_mix05/rounds.csv` |
 | FedAvg non-IID, unweighted average (`noniid/mix0_unweighted`, every client counts equally), 60 rounds, seed 42 (batch 16, Colab L4); last-10 mean 0.9062 | 0.9080 | 0.7079 | `noniid_mix0_unweighted/rounds.csv` |
@@ -160,6 +162,8 @@ four sources. mAP is the mean over the three classes present.
 | Centralized `last.pt` (epoch 60) | 0.9625 | 0.7944 | 0.9635 | 0.9756 | 0.9486 |
 | **FedAvg, 4 clients, full data, round 60 (`fedavg_r60_s42`, batch 4)** | **0.9586** | **0.7792** | 0.9675 | 0.9815 | 0.9267 |
 | FedAvg, 4 clients, full data, round 60, **seed 43** (`fedavg_r60_s43`, batch 16) | 0.9224 | 0.7603 | 0.9611 | 0.9764 | 0.8297 |
+| FedAvg, 4 clients, full data, round 60, **seed 44** (`fedavg_r60_s44`, batch 16) | 0.9641 | 0.7831 | 0.9638 | 0.9795 | 0.9489 |
+| FedAvg, 30% client dropout (`dropout_p30`), batch 16 | 0.9492 | 0.7750 | 0.9618 | 0.9808 | 0.9049 |
 | FedAvg half IID (`noniid_mix05`), batch 16 | 0.9599 | 0.7990 | – | – | – |
 | FedAvg + int8 upload (`comp_int8`), batch 16 | 0.9384 | 0.7788 | 0.9630 | 0.9770 | 0.8751 |
 | FedAvg + fp16 upload (`comp_fp16`), batch 16 | 0.9419 | 0.7778 | 0.9631 | 0.9795 | 0.8830 |
