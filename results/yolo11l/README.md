@@ -260,6 +260,7 @@ the security runs are repeated as `*_v2`.
 | FedAvg, label-noise on mio_tcd_b (50% of its boxes get a random wrong class) | 0.8325 | 0.8326 | 0.6377 | `sec_fedavg_labelnoise_v2/rounds.csv` |
 | FedAvg, label-flip on mio_tcd_b (car <-> truck, motorcycle <-> bus) | 0.8029 | 0.8071 | 0.6133 | `sec_fedavg_labelflip_v2/rounds.csv` |
 | MultiKrum, label-flip on mio_tcd_b (car <-> truck, motorcycle <-> bus); attacker kept in 60/60 rounds, honest coco2017 dropped in 60/60 | 0.7422 | 0.7459 | 0.5646 | `sec_multikrum_labelflip_v3/rounds.csv`, `selection.csv` |
+| Trimmed mean (beta 0.2), label-flip on mio_tcd_b | 0.8267 | 0.8275 | 0.6281 | `sec_trimmedmean_labelflip_v2/rounds.csv` |
 | MultiKrum, label-noise on mio_tcd_b (50% of its boxes get a random wrong class); attacker kept in 60/60 rounds, honest coco2017 dropped in 60/60 | 0.7821 | 0.7793 | 0.5916 | `sec_multikrum_labelnoise_v3/rounds.csv`, `selection.csv` |
 | FedAvg, label-noise on mio_tcd_b, **seed 43** (repeat) | 0.8405 | 0.8425 | 0.6417 | `sec_fedavg_labelnoise_s43_v2/rounds.csv` |
 | MultiKrum, label-noise on mio_tcd_b, **seed 43** (repeat); attacker kept in 60/60 rounds, honest coco2017 dropped in 59/60 (ua_detrac in round 2) | 0.7863 | 0.7876 | 0.5997 | `sec_multikrum_labelnoise_s43_v3/rounds.csv`, `selection.csv` |
