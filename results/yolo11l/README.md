@@ -172,12 +172,15 @@ four sources. mAP is the mean over the three classes present.
 | Security, MultiKrum vs label-flip | 0.9180 | 0.7510 | – | – | – |
 | Security, MultiKrum vs label-noise | 0.9046 | 0.7408 | – | – | – |
 | Security, coordinate-wise median vs sign-flip x10 | 0.8498 | 0.6795 | – | – | – |
+| Security, FedAvg vs label-noise, **seed 43** | 0.9260 | 0.7619 | 0.9609 | 0.9772 | 0.8400 |
+| Security, MultiKrum vs label-noise, **seed 43** | 0.8946 | 0.7343 | 0.9606 | 0.9802 | 0.7430 |
+| Security, median vs sign-flip x10 on **two** clients (2 of 5) | 0.4076 | 0.3100 | 0.4829 | 0.6137 | 0.1264 |
 
 - `best.pt` and `last.pt` are within 0.1 point, so choosing the checkpoint on the validation set did not
   inflate the centralized result.
 - Label-flip on test: FedAvg 93.10, MultiKrum 91.80. The order matches validation (80.29 vs 74.22):
   MultiKrum is worse than no defence against this attack, on unseen data too.
-  Label-noise: FedAvg 91.97, MultiKrum 90.46, same order. Against sign-flip, median (84.98) is clearly
+  Label-noise: FedAvg 91.97, MultiKrum 90.46, same order; seed 43 repeats it (92.60 vs 89.46, gap 3.1). Against sign-flip, median (84.98) is clearly
   below MultiKrum (92.55), as on validation (69.69 vs 82.86).
 - The security runs are within 1.6 points of each other on test (on validation: 85.77 / 80.32 / 82.86).
   MultiKrum without an attack is again the lowest. Almost all of the differences come from the truck
