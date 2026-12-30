@@ -163,6 +163,8 @@ four sources. mAP is the mean over the three classes present.
 | **FedAvg, 4 clients, full data, round 60 (`fedavg_r60_s42`, batch 4)** | **0.9586** | **0.7792** | 0.9675 | 0.9815 | 0.9267 |
 | FedAvg, 4 clients, full data, round 60, **seed 43** (`fedavg_r60_s43`, batch 16) | 0.9224 | 0.7603 | 0.9611 | 0.9764 | 0.8297 |
 | FedAvg, 4 clients, full data, round 60, **seed 44** (`fedavg_r60_s44`, batch 16) | 0.9641 | 0.7831 | 0.9638 | 0.9795 | 0.9489 |
+| FedAvg, 4 clients, full data, round 60, **seed 45** (`fedavg_r60_s45`, batch 16) | 0.9579 | 0.7840 | 0.9630 | 0.9768 | 0.9339 |
+| **FedAvg, seeds 43-45 (batch 16), mean ± std** | **0.9481 ± 0.0225** | **0.7758 ± 0.0134** | – | – | – |
 | FedAvg, 30% client dropout (`dropout_p30`), batch 16 | 0.9492 | 0.7750 | 0.9618 | 0.9808 | 0.9049 |
 | FedAvg half IID (`noniid_mix05`), batch 16 | 0.9599 | 0.7990 | – | – | – |
 | FedAvg + int8 upload (`comp_int8`), batch 16 | 0.9384 | 0.7788 | 0.9630 | 0.9770 | 0.8751 |
@@ -176,6 +178,7 @@ four sources. mAP is the mean over the three classes present.
 | Security, FedAvg vs label-flip (car <-> truck, motorcycle <-> bus on one client) | 0.9310 | 0.7636 | – | – | – |
 | Security, MultiKrum vs label-flip | 0.9180 | 0.7510 | – | – | – |
 | Security, trimmed mean (beta 0.2) vs label-flip | 0.9086 | 0.7333 | 0.9596 | 0.9758 | 0.7905 |
+| Security, median vs label-flip | 0.9206 | 0.7444 | 0.9576 | 0.9729 | 0.8311 |
 | Security, MultiKrum vs label-noise | 0.9046 | 0.7408 | – | – | – |
 | Security, coordinate-wise median vs sign-flip x10 | 0.8498 | 0.6795 | – | – | – |
 | Security, FedAvg vs label-noise, **seed 43** | 0.9260 | 0.7619 | 0.9609 | 0.9772 | 0.8400 |
