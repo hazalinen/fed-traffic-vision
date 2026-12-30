@@ -182,7 +182,7 @@ Raw camera images remain local on each client; only model parameter updates are 
 
 **Final results (`YOLO11l @ 800px`, 60 rounds × 1 local epoch, batch 16; full tables in [`results/yolo11l/README.md`](results/yolo11l/README.md)):**
 
-| Run | Validation mAP@50 (4 sources, 1,535 img) | Test mAP@50 (UA-DETRAC test, 2,397 img) |
+| Run | Validation mAP@50 (1,535 img: UA-DETRAC, MIO-TCD, COCO; no VisDrone) | Test mAP@50 (UA-DETRAC test, 2,397 img) |
 |---|---|---|
 | Local-only, mean of 4 clients (each trains alone) | 59.50% | – |
 | **FedAvg, 4 clients, Non-IID, seeds 43-45** | **89.31% ± 0.46** | **94.81% ± 2.25** |
@@ -191,7 +191,7 @@ Raw camera images remain local on each client; only model parameter updates are 
 | Centralized (notebook 06) | 92.59% | 96.14% |
 
 * **Federated vs. centralized:** without sharing a single image, FedAvg closes about 90% of the gap between local-only and centralized training. The remaining ~3 points come from Non-IID data: with IID or half-IID clients FedAvg matches centralized training.
-* **Per source** ([`results/yolo11l/per_source/`](results/yolo11l/per_source/README.md)): each local model is good on its own source but drops to 10-40% on COCO, MIO-TCD and VisDrone when trained elsewhere; the federated model stays at 69-97% on all four (mean 82.7%, centralized 86.1%).
+* **Per source** ([`results/yolo11l/per_source/`](results/yolo11l/per_source/README.md)): each local model is good on its own source but drops to 10-40% on COCO, MIO-TCD and VisDrone when trained elsewhere; the federated model stays at 69-97% on all four (mean 82.7%, centralized 86.1%; this mean includes VisDrone, which the 1,535-image validation set does not).
 * **Network (Docker + `tc netem`, 7 scenarios):** delay, bandwidth limits and 2% loss do not change accuracy, only round time (+17-56%); one slow client doubles it (+99%).
 * **Communication:** int8 update upload saves 37.5% traffic per round (812 to 507.5 MB) with no loss on validation (89.64%); fp16 and neck + head transfer save about 25%.
 * **Client dropout:** with 30% of clients missing each round FedAvg still reaches 89.16% (test 94.92%).

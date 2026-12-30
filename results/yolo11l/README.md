@@ -2,7 +2,9 @@
 
 ## Summary (status 30 December 2026)
 
-All numbers are mAP50 on the same global **validation** set (1,535 images, 4 classes) unless marked as test.
+All numbers are mAP50 on the same global **validation** set (1,535 images, 4 classes; UA-DETRAC 635, MIO-TCD
+600, COCO 300 images; **no VisDrone images**, VisDrone is measured separately on its official val set in
+notebook 16) unless marked as test.
 The centralized checkpoint (`best.pt`) and the training recipe were chosen on this set; federated numbers are
 the round-60 model (or the last-10-round mean), not a best round. Differences of about 1 point are not
 evidence that one run is better. Every finished model was also evaluated once on the held-out test split
