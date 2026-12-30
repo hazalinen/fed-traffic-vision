@@ -25,7 +25,7 @@ the balance between sources differs: s43 is higher on MIO-TCD and lower on COCO 
 variation is therefore largest on the sources that differ most from the others.
 
 Bold local values = each local model on its own source. Mean over the 4 sources: centralized 0.861,
-FedAvg s43-45 0.827, local models 0.329-0.577. Each local model is good only on its own source (and on
+FedAvg s43-45 0.827, local models 0.379-0.578. Each local model is good only on its own source (and on
 UA-DETRAC, the easiest); on the other sources it drops to 10-40. On its own source a local model is about
 as good as or better than FedAvg (COCO 77.4 vs 74.5, MIO-TCD 93.3 vs 90.4, VisDrone 74.7 vs 68.9); only
 UA-DETRAC gains from federation (88.3 to 97.1). The benefit of FL is one model that works on every source.
