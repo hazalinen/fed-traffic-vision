@@ -1,6 +1,6 @@
 # YOLO11l federated learning results (v6 data, 800 px, 1,535-image global val)
 
-## Summary (status 30 December 2026)
+## Summary (status 31 December 2026)
 
 All numbers are mAP50 on the same global **validation** set (1,535 images, 4 classes; UA-DETRAC 635, MIO-TCD
 600, COCO 300 images; **no VisDrone images**, VisDrone is measured separately on its official val set in
@@ -38,8 +38,9 @@ each. Security runs: 5 clients (MIO-TCD split in two), 500 images per client, 60
   (89.16 at round 60, test 94.92). Rounds with a single client drop sharply and the next full round recovers.
 - **Security, model poisoning (sign-flip x10, last-10 mean).** One attacker collapses FedAvg (near 0).
   MultiKrum excludes the attacker in 60 of 60 rounds (82.86, FedAvg without attack 85.77); median also
-  stops the collapse but stays lower (69.69). Without an attack MultiKrum costs 5.5 points (80.32), because
-  it always drops one client, an honest one. With **two** attackers (2 of 5) both collapse: MultiKrum
+  stops the collapse but stays lower (69.69), and trimmed mean (beta 0.2) lower still (62.10). Without an
+  attack MultiKrum costs 5.5 points (80.32), because it always drops one client, an honest one. Median has no
+  such cost: without an attack it reaches 88.65, 2.9 points above FedAvg (one run; we did not test why). With **two** attackers (2 of 5) both collapse: MultiKrum
   (f = 1) drops one attacker and keeps the other (16.58), median falls to 8.82.
 - **Security, data poisoning (label-flip, label-noise).** MultiKrum does not detect these attackers: it keeps
   them in 60 of 60 rounds and drops the honest coco2017 client, whose data differ most from the others,
