@@ -61,19 +61,30 @@ def select_multikrum_weights(contents: list, num_malicious: int, num_select: int
     updates are still aggregated in full.
     """
     key = list(contents[0].array_records.keys())[0]
-    vecs = []
-    for c in contents:
-        rec = c[key]
-        parts = [np.asarray(rec[k].numpy(), dtype=np.float64).ravel() for k in rec.keys()
-                 if "running_" not in k and "num_batches_tracked" not in k]
-        vecs.append(np.concatenate(parts))
-    flat = np.stack(vecs)
-    sq = np.square(flat).sum(axis=1)
-    dist = sq[:, None] + sq[None, :] - 2 * flat @ flat.T
     n_close = max(1, len(contents) - num_malicious - 2)
-    scores = [np.sort(row)[1:n_close + 1].sum() for row in dist]
-    if out is not None:  # for the analysis log: Krum score per client and all pairwise distances
+
+    def krum(keep) -> tuple:
+        vecs = []
+        for c in contents:
+            rec = c[key]
+            parts = [np.asarray(rec[k].numpy(), dtype=np.float64).ravel() for k in rec.keys()
+                     if "running_" not in k and "num_batches_tracked" not in k and keep(k)]
+            vecs.append(np.concatenate(parts))
+        flat = np.stack(vecs)
+        sq = np.square(flat).sum(axis=1)
+        d = sq[:, None] + sq[None, :] - 2 * flat @ flat.T
+        return [np.sort(row)[1:n_close + 1].sum() for row in d], d
+
+    scores, dist = krum(lambda k: True)  # the selection itself (unchanged)
+    if out is not None:  # analysis log only, does not change the selection
         out["scores"], out["dist"] = scores, dist
+        # same score on two parts of the model: the class branch of the Detect head (cv3, where a
+        # label attack should show) and the rest (backbone, neck, box branch: domain differences)
+        try:
+            out["score_cls"], _ = krum(lambda k: ".23.cv3." in k)
+            out["score_rest"], _ = krum(lambda k: ".23.cv3." not in k)
+        except ValueError:  # no cv3 tensors (other model naming): skip the split
+            pass
     return [contents[i] for i in np.argsort(scores)[:num_select]]
 
 
@@ -133,6 +144,9 @@ class LoggedMultiKrum(MultiKrum):
         for i, n in enumerate(names):
             row = {"round": rnd, "client": n, "attacker": int(flags[i]), "kept": int(kept[i]),
                    "score": f"{info['scores'][i]:.6g}"}
+            for part in ("score_cls", "score_rest"):
+                if part in info:
+                    row[part] = f"{info[part][i]:.6g}"
             for j, m in enumerate(names):
                 row[f"d2_{m}"] = f"{max(float(info['dist'][i][j]), 0.0):.6g}"
             rows.append(row)
