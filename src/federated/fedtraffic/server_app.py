@@ -50,7 +50,7 @@ from fedtraffic.task import (
 app = ServerApp()
 
 
-def select_multikrum_weights(contents: list, num_malicious: int, num_select: int) -> list:
+def select_multikrum_weights(contents: list, num_malicious: int, num_select: int, out: dict | None = None) -> list:
     """MultiKrum selection that measures distances on learnable weights only.
 
     Flower's select_multikrum flattens every array, BatchNorm running statistics included.
@@ -72,6 +72,8 @@ def select_multikrum_weights(contents: list, num_malicious: int, num_select: int
     dist = sq[:, None] + sq[None, :] - 2 * flat @ flat.T
     n_close = max(1, len(contents) - num_malicious - 2)
     scores = [np.sort(row)[1:n_close + 1].sum() for row in dist]
+    if out is not None:  # for the analysis log: Krum score per client and all pairwise distances
+        out["scores"], out["dist"] = scores, dist
     return [contents[i] for i in np.argsort(scores)[:num_select]]
 
 
@@ -87,7 +89,8 @@ class LoggedMultiKrum(MultiKrum):
         valid, _ = self._check_and_log_replies(replies, is_train=True)
         if valid:
             contents = [m.content for m in valid]
-            selected = select_multikrum_weights(contents, self.num_malicious_nodes, self.num_nodes_to_select)
+            info: dict = {}
+            selected = select_multikrum_weights(contents, self.num_malicious_nodes, self.num_nodes_to_select, info)
             kept = {id(c) for c in selected}
             flags, names = [], []
             for c in contents:
@@ -110,12 +113,35 @@ class LoggedMultiKrum(MultiKrum):
                 if new:
                     w.writeheader()
                 w.writerow(row)
+            self._log_scores(row["round"], names, flags, [id(c) in kept for c in contents], info)
             print(f"[server] krum round {row['round']}: kept {row['selected']}/{row['replies']}, "
                   f"attackers kept {row['attackers_selected']}/{row['attackers_in_replies']}, dropped {row.get('dropped', '?')}", flush=True)
             arrays = aggregate_arrayrecords(selected, self.weighted_by_key)
             metrics = self.train_metrics_aggr_fn(selected, self.weighted_by_key)
             return arrays, metrics
         return None, None
+
+
+    def _log_scores(self, rnd: int, names: list, flags: list, kept: list, info: dict) -> None:
+        """krum_scores.csv: one row per client and round (Krum score = sum of squared distances to
+        its closest neighbours; the highest scores are dropped) plus its squared distance to every
+        other client, so it can be checked why a client was kept or dropped."""
+        if "scores" not in info:
+            return
+        path = self.log_path.with_name("krum_scores.csv")
+        rows = []
+        for i, n in enumerate(names):
+            row = {"round": rnd, "client": n, "attacker": int(flags[i]), "kept": int(kept[i]),
+                   "score": f"{info['scores'][i]:.6g}"}
+            for j, m in enumerate(names):
+                row[f"d2_{m}"] = f"{max(float(info['dist'][i][j]), 0.0):.6g}"
+            rows.append(row)
+        new = not path.exists()
+        with open(path, "a", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(rows[0]))
+            if new:
+                w.writeheader()
+            w.writerows(rows)
 
 
 def make_strategy(rc, min_nodes: int, run_dir: Path, offset: int) -> FedAvg:
@@ -137,6 +163,8 @@ def make_strategy(rc, min_nodes: int, run_dir: Path, offset: int) -> FedAvg:
         select = 1 if name == "krum" else min_nodes - f
         if offset == 0 and (run_dir / "selection.csv").exists():
             (run_dir / "selection.csv").unlink()
+        if offset == 0 and (run_dir / "krum_scores.csv").exists():
+            (run_dir / "krum_scores.csv").unlink()
         return LoggedMultiKrum(**common, num_malicious_nodes=f, num_nodes_to_select=select,
                                log_path=run_dir / "selection.csv", offset=offset)
     if name == "median":
