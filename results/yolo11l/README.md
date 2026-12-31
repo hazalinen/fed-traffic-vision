@@ -252,6 +252,7 @@ the security runs are repeated as `*_v2`.
 | Coordinate-wise median, sign-flip x10 on mio_tcd_b | 0.6969 | 0.6981 | 0.5188 | `sec_median_signflip_v2/rounds.csv` |
 | Trimmed mean (beta 0.2), sign-flip x10 on mio_tcd_b | 0.6210 | 0.6194 | 0.4730 | `sec_trimmedmean_signflip_v2/rounds.csv` |
 | Coordinate-wise median, sign-flip x10 on **two** clients (mio_tcd_b + coco2017, 2 of 5) | 0.0882 | 0.0659 | 0.0540 | `sec_median_signflip_2att_v2/rounds.csv` |
+| Coordinate-wise median, no attack | 0.8865 | 0.8874 | 0.6738 | `sec_median_clean_v2/rounds.csv` |
 | MultiKrum (distances on learnable weights), no attack; keeps 4 of 5 honest clients every round | 0.8032 | 0.8036 | 0.6113 | `sec_multikrum_clean_v3/rounds.csv`, `selection.csv` |
 | FedAvg, label-noise on mio_tcd_b (50% of its boxes get a random wrong class) | 0.8325 | 0.8326 | 0.6377 | `sec_fedavg_labelnoise_v2/rounds.csv` |
 | FedAvg, label-flip on mio_tcd_b (car <-> truck, motorcycle <-> bus) | 0.8029 | 0.8071 | 0.6133 | `sec_fedavg_labelflip_v2/rounds.csv` |
