@@ -1,0 +1,15 @@
+# Security experiment: multikrum_labelflip_visdrone
+# Same as multikrum_labelflip, but the attacker is visdrone2019, a client with no "twin" (mio_tcd_a and
+# mio_tcd_b see the same kind of images). Question: does Multi-Krum catch a label-flip attacker that has no
+# similar honest client, or does it still drop the most different honest client?
+# Run inside the server container:
+#   flwr run src/federated fedtraffic --stream --run-config experiments/security/multikrum_labelflip_visdrone.toml
+num-server-rounds = 60
+min-nodes = 5
+run-name = "sec_multikrum_labelflip_visdrone_v3"
+strategy = "multikrum"
+num-malicious = 1
+attack = "label-flip"
+attack-clients = "visdrone2019"
+attack-scale = 10.0
+amp-carry = true

@@ -95,7 +95,8 @@ def main() -> None:
     if limit:
         prep += ["--max-train-per-client", str(limit)]
     if security:
-        prep += ["--split-client", "mio_tcd", "--corrupt-clients", "mio_tcd_b"]
+        # poisoned copies for the clients the config names (default: mio_tcd_b)
+        prep += ["--split-client", "mio_tcd", "--corrupt-clients", str(cfg.get("attack-clients") or "mio_tcd_b")]
     subprocess.run([sys.executable, str(REPO / "src" / "federated" / "prepare_clients.py"), *prep], check=True)
     if args.quick:  # validate on the 200-image val_small list instead of all 1,535 images
         gv = data_root / "clients" / "global_val.yaml"
