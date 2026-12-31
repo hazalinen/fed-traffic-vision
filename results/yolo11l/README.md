@@ -40,7 +40,8 @@ each. Security runs: 5 clients (MIO-TCD split in two), 500 images per client, 60
   MultiKrum excludes the attacker in 60 of 60 rounds (82.86, FedAvg without attack 85.77); median also
   stops the collapse but stays lower (69.69), and trimmed mean (beta 0.2) lower still (62.10). Without an
   attack MultiKrum costs 5.5 points (80.32), because it always drops one client, an honest one. Median has no
-  such cost: without an attack it reaches 88.65, 2.9 points above FedAvg (one run; we did not test why). With **two** attackers (2 of 5) both collapse: MultiKrum
+  such cost: without an attack it reaches 88.65, 2.9 points above FedAvg (one run; we did not test why). Trimmed mean
+  without an attack reaches 88.17, also above FedAvg (one run). With **two** attackers (2 of 5) both collapse: MultiKrum
   (f = 1) drops one attacker and keeps the other (16.58), median falls to 8.82.
 - **Security, data poisoning (label-flip, label-noise).** MultiKrum does not detect these attackers: it keeps
   them in 60 of 60 rounds and drops the honest coco2017 client, whose data differ most from the others,
@@ -254,6 +255,7 @@ the security runs are repeated as `*_v2`.
 | Trimmed mean (beta 0.2), sign-flip x10 on mio_tcd_b | 0.6210 | 0.6194 | 0.4730 | `sec_trimmedmean_signflip_v2/rounds.csv` |
 | Coordinate-wise median, sign-flip x10 on **two** clients (mio_tcd_b + coco2017, 2 of 5) | 0.0882 | 0.0659 | 0.0540 | `sec_median_signflip_2att_v2/rounds.csv` |
 | Coordinate-wise median, no attack | 0.8865 | 0.8874 | 0.6738 | `sec_median_clean_v2/rounds.csv` |
+| Trimmed mean (beta 0.2), no attack | 0.8817 | 0.8840 | 0.6725 | `sec_trimmedmean_clean_v2/rounds.csv` |
 | MultiKrum (distances on learnable weights), no attack; keeps 4 of 5 honest clients every round | 0.8032 | 0.8036 | 0.6113 | `sec_multikrum_clean_v3/rounds.csv`, `selection.csv` |
 | FedAvg, label-noise on mio_tcd_b (50% of its boxes get a random wrong class) | 0.8325 | 0.8326 | 0.6377 | `sec_fedavg_labelnoise_v2/rounds.csv` |
 | FedAvg, label-flip on mio_tcd_b (car <-> truck, motorcycle <-> bus) | 0.8029 | 0.8071 | 0.6133 | `sec_fedavg_labelflip_v2/rounds.csv` |
