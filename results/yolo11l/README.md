@@ -58,6 +58,16 @@ each. Security runs: 5 clients (MIO-TCD split in two), 500 images per client, 60
   attacker vs 4.0-5.1% for honest clients, highest for the attacker in 51/60 rounds, and its `score_cls` is
   1.2-3.7x that of its twin mio_tcd_a in every round. This ratio was chosen after looking at the data, from one
   run, and no aggregation was run with it, so it is a lead, not a tested defence.
+- **Label-flip attacker with no twin (VisDrone as attacker).** MultiKrum still keeps the attacker (60/60) and
+  drops coco2017 (60/60); last-10 mean 76.68 (not comparable with the mio_tcd_b runs: another client is
+  poisoned, and there is no FedAvg run with this attacker). So the attacker does not escape only because
+  mio_tcd_a looks like it: coco2017 is simply the farthest update (largest `score_rest` in 60/60 rounds), and
+  a label-flip update is not far enough to stand out on the whole model. In both runs with the score log the
+  class branch points at the attacker mainly early on: largest absolute `score_cls` in rounds 1-30 for the
+  attacker in 24/30 (mio_tcd_b, seed 43) and 29/30 (VisDrone), in rounds 31-60 for coco2017 in 28/30 and 23/30.
+  The attacker's class-branch share is the highest in 51/60 and 45/60 rounds (VisDrone 12.3% vs 2.8-4.2%
+  honest). Note: in `krum_scores.csv` the `d2_*` columns follow the row order of each round, not the names
+  in the header (the analysis above does not use them).
 
 | Method | mAP50 | mAP50-95 | Source |
 |---|---|---|---|
@@ -271,6 +281,7 @@ the security runs are repeated as `*_v2`.
 | FedAvg, label-flip on mio_tcd_b (car <-> truck, motorcycle <-> bus) | 0.8029 | 0.8071 | 0.6133 | `sec_fedavg_labelflip_v2/rounds.csv` |
 | MultiKrum, label-flip on mio_tcd_b (car <-> truck, motorcycle <-> bus); attacker kept in 60/60 rounds, honest coco2017 dropped in 60/60 | 0.7422 | 0.7459 | 0.5646 | `sec_multikrum_labelflip_v3/rounds.csv`, `selection.csv` |
 | MultiKrum, label-flip on mio_tcd_b, seed 43 repeat; attacker kept 60/60, coco2017 dropped 59/60 (ua_detrac once) | 0.7446 | 0.7449 | 0.5663 | `sec_multikrum_labelflip_s43_v3/rounds.csv`, `selection.csv`, `krum_scores.csv` |
+| MultiKrum, label-flip on **visdrone2019** (attacker with no twin); attacker kept 60/60, coco2017 dropped 60/60 | 0.7668 | 0.7661 | 0.5814 | `sec_multikrum_labelflip_visdrone_v3/rounds.csv`, `selection.csv`, `krum_scores.csv` |
 | Trimmed mean (beta 0.2), label-flip on mio_tcd_b | 0.8267 | 0.8275 | 0.6281 | `sec_trimmedmean_labelflip_v2/rounds.csv` |
 | Coordinate-wise median, label-flip on mio_tcd_b | 0.8191 | 0.8212 | 0.6224 | `sec_median_labelflip_v2/rounds.csv` |
 | MultiKrum, label-noise on mio_tcd_b (50% of its boxes get a random wrong class); attacker kept in 60/60 rounds, honest coco2017 dropped in 60/60 | 0.7821 | 0.7793 | 0.5916 | `sec_multikrum_labelnoise_v3/rounds.csv`, `selection.csv` |
